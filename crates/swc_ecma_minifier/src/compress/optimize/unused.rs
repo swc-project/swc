@@ -7,8 +7,8 @@ use swc_ecma_ast::*;
 use swc_ecma_utils::{
     contains_ident_ref, contains_this_expr, find_pat_ids, private_ident, ExprExt, IsEmpty,
     ParamLike, Value,
+    contains_ident_ref, contains_this_expr, private_ident, ExprExt, IsEmpty, Value,
 };
-use swc_ecma_utils::{contains_ident_ref, contains_this_expr, ExprExt, IsEmpty, Value};
 use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
 use super::Optimizer;
