@@ -31,7 +31,7 @@
     "type": "module",
     "devDependencies": {
         "@ast-grep/napi": "^0.51.0",
-        "dprint": "^0.64.0",
+        "dprint": "^0.65.0",
         "zx": "^8.0.0"
     },
     "exports": {
