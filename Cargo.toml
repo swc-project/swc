@@ -81,7 +81,7 @@ napi-build = { version = "2", default-features = false }
 napi-derive = { version = "3", default-features = false }
 new_debug_unreachable = { version = "1.0.6", default-features = false }
 nom = { version = "8.0.0", default-features = false }
-notify = "8.0.0"
+notify = "9.0.0"
 ntest = { version = "0.7.2", default-features = false }
 num-bigint = { version = "0.4.3", default-features = false }
 num_cpus = { version = "1.13.1", default-features = false }
@@ -134,7 +134,7 @@ st-map = { version = "0.2.0", default-features = false }
 string_cache = { version = "0.8.7", default-features = false }
 swc_sourcemap = { version = "10.0.4", path = "crates/swc_sourcemap", default-features = false }
 # Keep syn 2 until the public macro helper API can migrate with its consumers.
-syn = { version = "2", features = [
+syn = { version = "3", features = [
   "derive",
   "parsing",
   "printing",
@@ -154,13 +154,13 @@ unicode-width = { version = "0.2.1", default-features = false }
 url = { version = "2.5.4", default-features = false }
 walkdir = { version = "2.4.0", default-features = false }
 # Keep wasi-common and wasmtime on the same LTS line for the current toolchain.
-wasi-common          = { version = "36.0.20", default-features = false }
+wasi-common          = { version = "46.0.0", default-features = false }
 wasm-bindgen         = { version = "0.2.100", default-features = false }
 wasm-bindgen-futures = { version = "0.4.50", default-features = false }
 # wasmer-wasix 0.601 requires exactly Wasmer 6.1.0-rc.3.
-wasmer       = { version = "6.1.0-rc.3", default-features = false }
+wasmer       = { version = "7.0.0", default-features = false }
 wasmer-wasix = { version = "0.601.0-rc.3", default-features = false }
-wasmtime     = { version = "36.0.20", default-features = false }
+wasmtime     = { version = "51.0.0", default-features = false }
 
 
 cbor4ii         = { version = "1.2", default-features = false }
