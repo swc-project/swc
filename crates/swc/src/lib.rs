@@ -1446,12 +1446,13 @@ fn parse_swcrc(s: &str) -> Result<Rc, Error> {
         ))
     }
 
-    let v = parse_to_serde_value(
+    let v = parse_to_serde_value::<Option<serde_json::Value>>(
         s.trim_start_matches('\u{feff}'),
         &ParseOptions {
             allow_comments: true,
             allow_trailing_commas: true,
             allow_loose_object_property_names: false,
+            ..Default::default()
         },
     )?
     .ok_or_else(|| Error::msg("failed to deserialize empty .swcrc (json) file"))?;
