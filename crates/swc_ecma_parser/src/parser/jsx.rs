@@ -16,6 +16,17 @@ pub(crate) enum ParsedJSXElement {
     Tsrx(Box<Expr>),
 }
 
+impl From<ParsedJSXElement> for Box<Expr> {
+    fn from(element: ParsedJSXElement) -> Self {
+        match element {
+            ParsedJSXElement::Fragment(fragment) => fragment.into(),
+            ParsedJSXElement::Element(element) => element.into(),
+            #[cfg(feature = "tsrx")]
+            ParsedJSXElement::Tsrx(expr) => expr,
+        }
+    }
+}
+
 impl<I: Tokens> Parser<I> {
     /// Parses JSX expression enclosed into curly brackets.
     pub(super) fn parse_jsx_expr_container(&mut self) -> PResult<JSXExprContainer> {

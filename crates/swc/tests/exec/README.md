@@ -1,7 +1,7 @@
 # Compiler execution fixtures
 
 `tests/exec.rs` runs compiler, Babel, TypeScript semantic, and native async
-fixtures through the same pipeline. Each `exec.js`, `exec.mjs`, or `exec.ts` is
+fixtures through the same pipeline. Each `exec.js`, `exec.mjs`, `exec.ts`, or `exec.tsx` is
 the input. The runner loads its complete `.swcrc` once through the compiler's
 configuration loader, compiles the input for each configuration in the execution
 matrix, and executes the emitted code with Node. No generated code snapshot is
