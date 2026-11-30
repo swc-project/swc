@@ -327,21 +327,6 @@ impl<I: Tokens> Parser<I> {
                         .map(Expr::from)
                         .map(Box::new)
                 };
-            } else if cur == Token::Lt
-                && self.input().syntax().jsx()
-                && self.input_mut().peek().is_some_and(|peek| {
-                    peek.is_word() || peek == Token::Gt || peek.should_rescan_into_gt_in_jsx()
-                })
-            {
-                fn into_expr(e: super::jsx::ParsedJSXElement) -> Box<Expr> {
-                    match e {
-                        super::jsx::ParsedJSXElement::Fragment(fragment) => fragment.into(),
-                        super::jsx::ParsedJSXElement::Element(element) => element.into(),
-                        #[cfg(feature = "tsrx")]
-                        super::jsx::ParsedJSXElement::Tsrx(expr) => expr,
-                    }
-                }
-                return self.parse_jsx_element(true).map(into_expr);
             } else if matches!(cur, Token::PlusPlus | Token::MinusMinus) {
                 let start = self.input().cur_pos();
                 // Parse update expression
@@ -521,6 +506,14 @@ impl<I: Tokens> Parser<I> {
                 }
             }
             Token::LParen => return self.parse_paren_expr_or_arrow_fn(can_be_arrow, None),
+            Token::Lt
+                if self.syntax().jsx()
+                    && self.input_mut().peek().is_some_and(|peek| {
+                        peek.is_word() || peek == Token::Gt || peek.should_rescan_into_gt_in_jsx()
+                    }) =>
+            {
+                return self.parse_jsx_element(true).map(Into::into);
+            }
             Token::NoSubstitutionTemplateLiteral => {
                 return Ok(self.parse_no_substitution_template_literal(false)?.into())
             }

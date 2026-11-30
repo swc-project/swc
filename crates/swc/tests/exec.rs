@@ -214,9 +214,10 @@ fn create_matrix(entry: &Path, config: &ExecConfig, swcrc: Option<&Config>) -> V
             let default_es = Syntax::Es(Default::default());
 
             if let Some(ext) = entry.extension() {
-                if ext == "ts" {
+                if ext == "ts" || ext == "tsx" {
                     let ts = Syntax::Typescript(TsSyntax {
                         decorators: true,
+                        tsx: ext == "tsx",
                         ..Default::default()
                     });
                     return vec![ts];
@@ -291,6 +292,7 @@ fn create_matrix(entry: &Path, config: &ExecConfig, swcrc: Option<&Config>) -> V
 #[testing::fixture("tests/exec/**/exec.js")]
 #[testing::fixture("tests/exec/**/exec.mjs")]
 #[testing::fixture("tests/exec/**/exec.ts")]
+#[testing::fixture("tests/exec/**/exec.tsx")]
 #[testing::fixture("tests/babel-exec/**/exec.js")]
 #[testing::fixture("../swc_ecma_preset_env/tests/fixtures/transform/native-async/**/exec.js")]
 fn fixture(entry: PathBuf) {
@@ -381,7 +383,7 @@ fn get_expected_stdout(input: &Path, mut reference: Config) -> Result<String, Er
                             ..Default::default()
                         },
                         module: match input.extension() {
-                            Some(ext) if ext == "ts" => {
+                            Some(ext) if ext == "ts" || ext == "tsx" => {
                                 Some(ModuleConfig::CommonJs(Default::default()))
                             }
                             _ => None,
