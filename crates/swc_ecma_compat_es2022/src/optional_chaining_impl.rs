@@ -2,8 +2,12 @@ use std::mem;
 
 use swc_common::{util::take::Take, Mark, SyntaxContext, DUMMY_SP};
 use swc_ecma_ast::*;
-use swc_ecma_utils::{alias_ident_for, prepend_stmt, quote_ident, ExprFactory, StmtLike};
+use swc_ecma_utils::{alias_ident_for, quote_ident, ExprFactory};
 use swc_ecma_visit::{noop_visit_mut_type, VisitMut, VisitMutWith};
+
+use crate::temporary_vars::{
+    declare_inline_temps, visit_mut_temp_scopes, ScopedVisitor, TempScope, TempVarVisitor,
+};
 
 /// Not a public API and may break any time. Don't use it directly.
 pub fn optional_chaining_impl(c: Config, unresolved_mark: Mark) -> OptionalChaining {
@@ -17,6 +21,7 @@ pub fn optional_chaining_impl(c: Config, unresolved_mark: Mark) -> OptionalChain
 #[derive(Default)]
 pub struct OptionalChaining {
     vars: Vec<VarDeclarator>,
+    temp_scope: TempScope,
     unresolved_ctxt: SyntaxContext,
     c: Config,
 }
@@ -24,6 +29,18 @@ pub struct OptionalChaining {
 impl OptionalChaining {
     pub fn take_vars(&mut self) -> Vec<VarDeclarator> {
         mem::take(&mut self.vars)
+    }
+}
+
+impl ScopedVisitor for OptionalChaining {
+    fn temp_scope(&mut self) -> &mut TempScope {
+        &mut self.temp_scope
+    }
+}
+
+impl TempVarVisitor for OptionalChaining {
+    fn temp_vars(&mut self) -> &mut Vec<VarDeclarator> {
+        &mut self.vars
     }
 }
 
@@ -37,38 +54,16 @@ pub struct Config {
 impl VisitMut for OptionalChaining {
     noop_visit_mut_type!(fail);
 
-    fn visit_mut_arrow_function_body(&mut self, body: &mut ArrowFunctionBody) {
-        if let ArrowFunctionBody::Expr(expr) = body {
-            let mut function_body = FunctionBody {
-                span: DUMMY_SP,
-                stmts: vec![Stmt::Return(ReturnStmt {
-                    span: DUMMY_SP,
-                    arg: Some(expr.take()),
-                })],
-            };
-            function_body.visit_mut_with(self);
+    visit_mut_temp_scopes!();
 
-            // If there are optional chains in this expression, then the visitor
-            // will have injected an VarDecl statement and we need to transform
-            // into a block. If not, then we can keep the expression.
-            match &mut function_body.stmts[..] {
-                [Stmt::Return(ReturnStmt {
-                    arg: Some(expr), ..
-                })] => *body = ArrowFunctionBody::Expr(expr.take()),
-                _ => *body = ArrowFunctionBody::FunctionBody(function_body),
-            }
-        } else {
-            body.visit_mut_children_with(self);
-        }
+    fn visit_mut_arrow_function_body(&mut self, body: &mut ArrowFunctionBody) {
+        self.visit_arrow_body_with_temps(body);
     }
 
     fn visit_mut_expr(&mut self, e: &mut Expr) {
         match e {
             // foo?.bar -> foo == null ? void 0 : foo.bar
-            Expr::OptChain(v) => {
-                let data = self.gather(v.take(), Vec::new());
-                *e = self.construct(data, false);
-            }
+            Expr::OptChain(v) => *e = self.lower(v.take(), false),
 
             Expr::Unary(UnaryExpr {
                 arg,
@@ -77,10 +72,7 @@ impl VisitMut for OptionalChaining {
             }) => {
                 match &mut **arg {
                     // delete foo?.bar -> foo == null ? true : delete foo.bar
-                    Expr::OptChain(v) => {
-                        let data = self.gather(v.take(), Vec::new());
-                        *e = self.construct(data, true);
-                    }
+                    Expr::OptChain(v) => *e = self.lower(v.take(), true),
                     _ => e.visit_mut_children_with(self),
                 }
             }
@@ -89,62 +81,12 @@ impl VisitMut for OptionalChaining {
         }
     }
 
-    fn visit_mut_pat(&mut self, n: &mut Pat) {
-        // The default initializer of an assignment pattern must not leak the
-        // memo variable into the enclosing scope.
-        // function(a, b = a?.b) {} -> function(a, b = (() => var _a; …)()) {}
-        let Pat::Assign(a) = n else {
-            n.visit_mut_children_with(self);
-            return;
-        };
-
-        let uninit = self.vars.take();
-        a.right.visit_mut_with(self);
-
-        // If we found an optional chain, we need to transform into an arrow
-        // IIFE to capture the memo variable.
-        if !self.vars.is_empty() {
-            let stmts = vec![
-                Stmt::Decl(Decl::Var(Box::new(VarDecl {
-                    kind: VarDeclKind::Var,
-                    decls: mem::take(&mut self.vars),
-                    ..Default::default()
-                }))),
-                Stmt::Return(ReturnStmt {
-                    span: DUMMY_SP,
-                    arg: Some(a.right.take()),
-                }),
-            ];
-            a.right = CallExpr {
-                span: DUMMY_SP,
-                callee: ArrowExpr {
-                    span: DUMMY_SP,
-                    params: Vec::new(),
-                    body: Box::new(ArrowFunctionBody::FunctionBody(FunctionBody {
-                        span: DUMMY_SP,
-                        stmts,
-                    })),
-                    is_async: false,
-                    is_generator: false,
-                    ..Default::default()
-                }
-                .as_callee(),
-                args: Vec::new(),
-                ..Default::default()
-            }
-            .into();
-        }
-
-        self.vars = uninit;
-        a.left.visit_mut_with(self);
-    }
-
     fn visit_mut_module_items(&mut self, n: &mut Vec<ModuleItem>) {
-        self.visit_mut_stmt_like(n);
+        self.visit_stmts_with_temps(n);
     }
 
     fn visit_mut_stmts(&mut self, n: &mut Vec<Stmt>) {
-        self.visit_mut_stmt_like(n);
+        self.visit_stmts_with_temps(n);
     }
 }
 
@@ -172,6 +114,15 @@ enum Gathering {
 }
 
 impl OptionalChaining {
+    fn lower(&mut self, chain: OptChainExpr, is_delete: bool) -> Expr {
+        let (mut expr, vars) = self.collect_inline_temps(|visitor| {
+            let data = visitor.gather(chain, Vec::new());
+            visitor.construct(data, is_delete)
+        });
+        declare_inline_temps(&mut expr, vars);
+        expr
+    }
+
     /// Transforms the left-nested structure into a flat vec. The obj/callee
     /// of every node in the chain will be Invalid, to be replaced with a
     /// constructed node in the construct step.
@@ -396,35 +347,6 @@ impl OptionalChaining {
         } else {
             Memo::Raw(Box::new(expr.to_owned()))
         }
-    }
-
-    fn visit_mut_stmt_like<T>(&mut self, stmts: &mut Vec<T>)
-    where
-        T: Send + Sync + StmtLike + VisitMutWith<Self>,
-        Vec<T>: VisitMutWith<Self>,
-    {
-        let uninit = self.vars.take();
-        for stmt in stmts.iter_mut() {
-            stmt.visit_mut_with(self);
-        }
-
-        if !self.vars.is_empty() {
-            prepend_stmt(
-                stmts,
-                T::from(
-                    VarDecl {
-                        span: DUMMY_SP,
-                        declare: false,
-                        kind: VarDeclKind::Var,
-                        decls: mem::take(&mut self.vars),
-                        ..Default::default()
-                    }
-                    .into(),
-                ),
-            );
-        }
-
-        self.vars = uninit;
     }
 }
 

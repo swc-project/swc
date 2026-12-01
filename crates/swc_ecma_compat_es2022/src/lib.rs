@@ -12,6 +12,7 @@ pub mod class_properties;
 pub mod optional_chaining_impl;
 pub mod private_in_object;
 pub mod static_blocks;
+mod temporary_vars;
 
 pub fn es2022(config: Config, unresolved_mark: Mark) -> impl Pass {
     let mut regexp_options = swc_ecma_transformer::RegExpOptions::default();

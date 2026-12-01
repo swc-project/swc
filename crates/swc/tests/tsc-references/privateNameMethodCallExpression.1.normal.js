@@ -4,7 +4,7 @@ import { _ as _class_private_method_init } from "@swc/helpers/_/_class_private_m
 var _method = /*#__PURE__*/ new WeakSet(), _method2 = /*#__PURE__*/ new WeakSet();
 class AA {
     test() {
-        var _this_getInstance, _this_getInstance1, _this_getInstance2, _this_getInstance3;
+        var _this_getInstance, _this_getInstance1, _this_getInstance2;
         _class_private_method_get(this, _method, method).call(this);
         const func = _class_private_method_get(this, _method, method);
         func();
@@ -18,8 +18,8 @@ class AA {
         const str = _class_private_method_get(this, _method2, method2).bind(this)`head${1}middle${2}tail`;
         _class_private_method_get(_this_getInstance = this.getInstance(), _method2, method2).bind(_this_getInstance)`test${1}and${2}`;
         _class_private_method_get(_this_getInstance1 = this.getInstance(), _method2, method2).call(_this_getInstance1, 0, ...arr, 3);
-        const b2 = new (_class_private_method_get(_this_getInstance2 = this.getInstance(), _method2, method2))(0, ...arr, 3); //Error 
-        const str2 = _class_private_method_get(_this_getInstance3 = this.getInstance(), _method2, method2).bind(_this_getInstance3)`head${1}middle${2}tail`;
+        const b2 = new (_class_private_method_get(this.getInstance(), _method2, method2))(0, ...arr, 3); //Error 
+        const str2 = _class_private_method_get(_this_getInstance2 = this.getInstance(), _method2, method2).bind(_this_getInstance2)`head${1}middle${2}tail`;
     }
     getInstance() {
         return new AA();

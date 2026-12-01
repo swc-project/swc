@@ -6,8 +6,7 @@ import { _ as _class_static_private_field_spec_get } from "@swc/helpers/_/_class
 var _foo = /*#__PURE__*/ new WeakMap();
 class Parent {
     accessChildProps() {
-        var _ref;
-        _class_private_field_get(_ref = new Child(), _foo); // OK (`#foo` was added when `Parent`'s constructor was called on `child`)
+        _class_private_field_get(new Child(), _foo); // OK (`#foo` was added when `Parent`'s constructor was called on `child`)
         _class_static_private_field_spec_get(Child, Parent, _bar); // Error: not found
     }
     constructor(){

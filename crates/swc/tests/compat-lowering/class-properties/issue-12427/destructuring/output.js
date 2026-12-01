@@ -1,14 +1,13 @@
 var _n = /*#__PURE__*/ new WeakMap(), _m = /*#__PURE__*/ new WeakSet(), _key = /*#__PURE__*/ new WeakSet(), _view = /*#__PURE__*/ new WeakMap();
 class A {
     assign(other) {
-        var _class_private_method_get_call, _class_private_method_get_call1;
         [_class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value] = [
             1
         ];
         ({ value: _class_private_field_destructure(_class_private_method_get(other, _m, m).call(other), _n).value } = {
             value: 2
         });
-        [_class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value = _class_private_field_get(_class_private_method_get_call = _class_private_method_get(this, _m, m).call(this), _n)] = [];
+        [_class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value = _class_private_field_get(_class_private_method_get(this, _m, m).call(this), _n)] = [];
         [_class_private_field_destructure(_class_private_field_get(this, _view), _n).value] = [
             3
         ];
@@ -23,7 +22,7 @@ class A {
         ({ [_class_private_method_get(this, _key, key).call(this)]: _class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value } = {
             n: 8
         });
-        ({ value: _class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value = _class_private_field_get(_class_private_method_get_call1 = _class_private_method_get(this, _m, m).call(this), _n) } = {});
+        ({ value: _class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value = _class_private_field_get(_class_private_method_get(this, _m, m).call(this), _n) } = {});
         for (_class_private_field_destructure(_class_private_method_get(this, _m, m).call(this), _n).value of [
             9,
             10
