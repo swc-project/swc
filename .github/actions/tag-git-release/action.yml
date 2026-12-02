@@ -24,19 +24,19 @@ runs:
       with:
         cache: "false"
 
-    - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master
+    - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
       with:
         toolchain: nightly-2026-10-08
         # The pre-push hook runs cargo fmt with the repository toolchain.
         components: rustfmt
 
     - name: Install git-cliff
-      uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
       with:
         tool: git-cliff@2.8.0
 
     - name: Install cargo-edit
-      uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
       with:
         tool: cargo-edit@0.12.2
 
