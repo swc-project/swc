@@ -1,0 +1,9 @@
+{
+    "jsc": {
+        "parser": {
+            "syntax": "ecmascript",
+            "explicitResourceManagement": true
+        },
+        "target": "es2026"
+    }
+}

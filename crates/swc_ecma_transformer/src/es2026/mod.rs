@@ -1,25 +1,33 @@
 use swc_ecma_hooks::VisitMutHook;
 
-use crate::TraverseCtx;
+use crate::{
+    hook_utils::{HookBuilder, NoopHook},
+    TraverseCtx,
+};
+
+pub(crate) mod explicit_resource_management;
 
 #[derive(Debug, Default)]
 #[non_exhaustive]
-pub struct Es2026Options {}
+pub struct Es2026Options {
+    pub explicit_resource_management: bool,
+}
 
 impl Es2026Options {
     /// Returns true if any transform is enabled.
-    /// Currently no transforms are available for ES2026.
     pub fn is_enabled(&self) -> bool {
-        false
+        self.explicit_resource_management
     }
 }
 
 pub fn hook(options: Es2026Options) -> impl VisitMutHook<TraverseCtx> {
-    Es2026Pass { options }
-}
+    let hook = HookBuilder::new(NoopHook);
 
-struct Es2026Pass {
-    options: Es2026Options,
-}
+    let hook = hook.chain(if options.explicit_resource_management {
+        Some(self::explicit_resource_management::hook())
+    } else {
+        None
+    });
 
-impl VisitMutHook<TraverseCtx> for Es2026Pass {}
+    hook.build()
+}

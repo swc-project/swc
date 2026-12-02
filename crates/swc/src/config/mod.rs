@@ -56,10 +56,7 @@ use swc_ecma_transforms::{
     helpers,
     hygiene::{self, hygiene_with_config},
     optimization::{const_modules, json_parse, simplifier},
-    proposals::{
-        decorators, explicit_resource_management::explicit_resource_management,
-        export_default_from, import_attributes,
-    },
+    proposals::{decorators, export_default_from, import_attributes},
     react::{self, default_pragma, default_pragma_frag},
     resolver,
     typescript::{self, TsImportExportAssignConfig},
@@ -1009,17 +1006,6 @@ impl Options {
                         ),
                     )
                 }),
-                // `using` declarations are lowered after TypeScript lowers its runtime
-                // declarations (`enum`, `namespace`, `declare`), so that the transform
-                // does not get these TypeScript-only module items.
-                //
-                // `import x = require("y")` can still reach the transform: the
-                // TypeScript transform keeps it for the CommonJS, AMD, UMD, and
-                // SystemJS module transforms.
-                Optional::new(
-                    explicit_resource_management(),
-                    syntax.explicit_resource_management(),
-                ),
                 (
                     plugin_transforms.take(),
                     custom_before_pass(&program),

@@ -194,10 +194,7 @@ impl Syntax {
 
     pub fn explicit_resource_management(&self) -> bool {
         match self {
-            Syntax::Es(EsSyntax {
-                explicit_resource_management: using_decl,
-                ..
-            }) => *using_decl,
+            Syntax::Es(..) => true,
             #[cfg(feature = "typescript")]
             Syntax::Typescript(_) => true,
             #[cfg(feature = "flow")]
@@ -386,13 +383,15 @@ pub struct EsSyntax {
     #[serde(default)]
     pub auto_accessors: bool,
 
+    /// Stage 4 (ES2026)
+    /// Always true in swc
     #[serde(default)]
     pub explicit_resource_management: bool,
 }
 
 impl EsSyntax {
     fn into_flags(self) -> SyntaxFlags {
-        let mut flags = SyntaxFlags::empty();
+        let mut flags = SyntaxFlags::EXPLICIT_RESOURCE_MANAGEMENT;
         if self.jsx {
             flags |= SyntaxFlags::JSX;
         }
@@ -419,9 +418,6 @@ impl EsSyntax {
         }
         if self.auto_accessors {
             flags |= SyntaxFlags::AUTO_ACCESSORS;
-        }
-        if self.explicit_resource_management {
-            flags |= SyntaxFlags::EXPLICIT_RESOURCE_MANAGEMENT;
         }
         flags
     }

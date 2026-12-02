@@ -112,6 +112,10 @@ where
     }
 }
 
+pub fn es2026_explicit_resource_management() -> impl Pass {
+    hook_pass(crate::es2026::explicit_resource_management::hook())
+}
+
 pub fn es2022_static_blocks() -> impl Pass {
     hook_pass(crate::es2022::class_static_block::hook())
 }

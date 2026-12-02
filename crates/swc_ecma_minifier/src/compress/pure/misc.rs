@@ -2749,7 +2749,9 @@ fn is_block_scoped_stmt(s: &Stmt) -> bool {
         Stmt::Decl(Decl::Var(v)) if v.kind == VarDeclKind::Const || v.kind == VarDeclKind::Let => {
             true
         }
-        Stmt::Decl(Decl::Fn(..)) | Stmt::Decl(Decl::Class(..)) => true,
+        Stmt::Decl(Decl::Fn(..)) | Stmt::Decl(Decl::Class(..)) | Stmt::Decl(Decl::Using(..)) => {
+            true
+        }
         _ => false,
     }
 }

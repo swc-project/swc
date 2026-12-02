@@ -80,6 +80,8 @@ where
 
     chained_method!(enter_for_of_stmt, exit_for_of_stmt, ForOfStmt);
 
+    chained_method!(enter_ts_module_block, exit_ts_module_block, TsModuleBlock);
+
     chained_method!(enter_class_decl, exit_class_decl, ClassDecl);
 
     chained_method!(enter_class_expr, exit_class_expr, ClassExpr);

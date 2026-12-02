@@ -506,12 +506,12 @@ fn stdout_of(code: &str, module_type: NodeModuleType) -> Result<String, Error> {
     let s = exec_node_js(
         &match module_type {
             NodeModuleType::CommonJs => {
-                format!(
-                    "
-                    const expect = require('expect');
-                    {code}
-                    "
-                )
+                // Node's `--input-type=commonjs -e` evaluates as a script
+                // rather than wrapping the body in a CommonJS
+                // module function, which rejects top-level
+                // `using` declarations. Wrap in an IIFE so
+                // top-level `using` works as it does in real `.cjs` modules.
+                format!("(function() {{\nconst expect = require('expect');\n{code}\n}})();")
             }
             NodeModuleType::Module => {
                 format!(
