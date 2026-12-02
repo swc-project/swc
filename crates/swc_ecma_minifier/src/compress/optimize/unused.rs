@@ -5,9 +5,7 @@ use swc_atoms::Atom;
 use swc_common::{util::take::Take, SyntaxContext, DUMMY_SP};
 use swc_ecma_ast::*;
 use swc_ecma_utils::{
-    contains_ident_ref, contains_this_expr, find_pat_ids, private_ident, ExprExt, IsEmpty,
-    ParamLike, Value,
-    contains_ident_ref, contains_this_expr, private_ident, ExprExt, IsEmpty, Value,
+    contains_ident_ref, contains_this_expr, private_ident, ExprExt, IsEmpty, ParamLike, Value,
 };
 use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
