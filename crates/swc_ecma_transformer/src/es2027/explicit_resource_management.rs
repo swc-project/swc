@@ -596,10 +596,8 @@ impl ExplicitResourceManagement {
 
         *stmts = new;
     }
-}
 
-impl VisitMutHook<TraverseCtx> for ExplicitResourceManagement {
-    fn enter_for_of_stmt(&mut self, n: &mut ForOfStmt, _ctx: &mut TraverseCtx) {
+    fn transform_for_of_stmt(&mut self, n: &mut ForOfStmt) {
         if let ForHead::UsingDecl(using) = &mut n.left {
             let mut state = State::default();
             state.has_await |= using.is_await;
@@ -655,6 +653,27 @@ impl VisitMutHook<TraverseCtx> for ExplicitResourceManagement {
             }
             .into();
         }
+    }
+}
+
+impl VisitMutHook<TraverseCtx> for ExplicitResourceManagement {
+    fn enter_stmt(&mut self, s: &mut Stmt, _ctx: &mut TraverseCtx) {
+        // Lower labeled `for (using ... of ...)` / `for await (using ... of
+        // ...)` before `es2017::async_to_generator::enter_stmt`
+        // rewrites labeled `for await` loops.
+        if matches!(s, Stmt::Labeled(..)) {
+            let mut cur = s;
+            while let Stmt::Labeled(labeled) = cur {
+                cur = &mut labeled.body;
+            }
+            if let Stmt::ForOf(for_of) = cur {
+                self.transform_for_of_stmt(for_of);
+            }
+        }
+    }
+
+    fn enter_for_of_stmt(&mut self, n: &mut ForOfStmt, _ctx: &mut TraverseCtx) {
+        self.transform_for_of_stmt(n);
     }
 
     fn enter_ts_module_block(&mut self, _n: &mut TsModuleBlock, _ctx: &mut TraverseCtx) {

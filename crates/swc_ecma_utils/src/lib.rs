@@ -2484,6 +2484,15 @@ impl Visit for TopLevelAwait {
         for_of_stmt.visit_children_with(self);
     }
 
+    fn visit_using_decl(&mut self, using_decl: &UsingDecl) {
+        if using_decl.is_await {
+            self.found = true;
+            return;
+        }
+
+        using_decl.visit_children_with(self);
+    }
+
     fn visit_await_expr(&mut self, _: &AwaitExpr) {
         self.found = true;
     }
