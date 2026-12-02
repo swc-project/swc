@@ -503,6 +503,15 @@ impl Optimizer<'_> {
                     return false;
                 }
 
+                // TODO: remove this check when we fix ignore_return_value in
+                // seq
+                if self.ctx.bit_ctx.contains(BitCtx::DontUsePrependNorAppend)
+                    && !f.params.is_empty()
+                {
+                    log_abort!("iife: We don't invoke IIFE with params in function params");
+                    return false;
+                }
+
                 if let Some(scope) = self.data.get_scope(f.ctxt) {
                     if scope.intersects(ScopeData::HAS_EVAL_CALL) {
                         return false;
@@ -522,6 +531,15 @@ impl Optimizer<'_> {
 
                 if f.function.is_generator {
                     log_abort!("iife: [x] Cannot inline generator");
+                    return false;
+                }
+
+                // TODO: remove this check when we fix ignore_return_value in
+                // seq
+                if self.ctx.bit_ctx.contains(BitCtx::DontUsePrependNorAppend)
+                    && !f.function.params.is_empty()
+                {
+                    log_abort!("iife: We don't invoke IIFE with params in function params");
                     return false;
                 }
 
