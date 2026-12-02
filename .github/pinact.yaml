@@ -7,4 +7,4 @@ rules:
     conditions:
       - expr: >-
           ActionName == "dtolnay/rust-toolchain" &&
-          ActionVersion == "6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772"
+          ActionVersion == "df2a88e9fe4098bad09cb42c3dec7187f15861fc"
