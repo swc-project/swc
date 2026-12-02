@@ -115,7 +115,7 @@ where
 }
 
 pub fn es2027_explicit_resource_management() -> impl Pass {
-    hook_pass(crate::es2027::explicit_resource_management::hook())
+    crate::es2027::explicit_resource_management::pass()
 }
 
 pub fn es2022_static_blocks() -> impl Pass {

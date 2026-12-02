@@ -10,16 +10,64 @@
 use rustc_hash::FxHashSet;
 use swc_common::{util::take::Take, DUMMY_SP};
 use swc_ecma_ast::*;
-use swc_ecma_hooks::VisitMutHook;
+use swc_ecma_hooks::{VisitMutHook, VisitMutWithHook};
 use swc_ecma_transforms_base::helper;
 use swc_ecma_utils::{
-    find_pat_ids, private_ident, quote_ident, ExprFactory, ModuleItemLike, StmtLike,
+    find_pat_ids, private_ident, quote_ident, stack_size::maybe_grow_default, ExprFactory,
+    ModuleItemLike, StmtLike,
 };
+use swc_ecma_visit::{noop_visit_type, Visit, VisitMutWith, VisitWith};
 
 use crate::TraverseCtx;
 
 pub fn hook() -> impl VisitMutHook<TraverseCtx> {
     ExplicitResourceManagement::default()
+}
+
+pub(crate) fn pass() -> impl Pass {
+    ExplicitResourceManagementFastPass
+}
+
+struct ExplicitResourceManagementFastPass;
+
+impl Pass for ExplicitResourceManagementFastPass {
+    fn process(&mut self, program: &mut Program) {
+        let mut finder = UsingFinder { found: false };
+        program.visit_with(&mut finder);
+
+        if finder.found {
+            program.visit_mut_with(&mut VisitMutWithHook {
+                hook: ExplicitResourceManagement::default(),
+                context: TraverseCtx::default(),
+            });
+        }
+    }
+}
+
+struct UsingFinder {
+    found: bool,
+}
+
+impl Visit for UsingFinder {
+    noop_visit_type!();
+
+    fn visit_expr(&mut self, n: &Expr) {
+        if self.found {
+            return;
+        }
+        maybe_grow_default(|| n.visit_children_with(self));
+    }
+
+    fn visit_stmt(&mut self, n: &Stmt) {
+        if self.found {
+            return;
+        }
+        maybe_grow_default(|| n.visit_children_with(self));
+    }
+
+    fn visit_using_decl(&mut self, _n: &UsingDecl) {
+        self.found = true;
+    }
 }
 
 #[derive(Default)]
