@@ -9,7 +9,6 @@ const env = {
     hasError: false
 };
 try {
-    var _C1;
     var d1 = _ts_add_disposable_resource(env, {
         [Symbol.dispose] () {}
     }, false);
@@ -30,7 +29,7 @@ try {
             _ts_dispose_resources(env);
         }
     };
-    var C1 = (_C1 = class C1 {
+    var C1 = class C1 {
         m() {
             const env = {
                 stack: [],
@@ -141,29 +140,29 @@ try {
             })();
         }
         constructor(){
-            this.a = ()=>{
-                const env = {
-                    stack: [],
-                    error: void 0,
-                    hasError: false
-                };
-                try {
-                    const d7 = _ts_add_disposable_resource(env, {
-                        [Symbol.dispose] () {}
-                    }, false);
-                } catch (e) {
-                    env.error = e;
-                    env.hasError = true;
-                } finally{
-                    _ts_dispose_resources(env);
-                }
-            };
             const env = {
                 stack: [],
                 error: void 0,
                 hasError: false
             };
             try {
+                this.a = ()=>{
+                    const env = {
+                        stack: [],
+                        error: void 0,
+                        hasError: false
+                    };
+                    try {
+                        const d7 = _ts_add_disposable_resource(env, {
+                            [Symbol.dispose] () {}
+                        }, false);
+                    } catch (e) {
+                        env.error = e;
+                        env.hasError = true;
+                    } finally{
+                        _ts_dispose_resources(env);
+                    }
+                };
                 const d8 = _ts_add_disposable_resource(env, {
                     [Symbol.dispose] () {}
                 }, false);
@@ -174,7 +173,8 @@ try {
                 _ts_dispose_resources(env);
             }
         }
-    }, (()=>{
+    };
+    (()=>{
         const env = {
             stack: [],
             error: void 0,
@@ -190,7 +190,7 @@ try {
         } finally{
             _ts_dispose_resources(env);
         }
-    })(), _C1);
+    })();
     var C2 = class C2 extends C1 {
         constructor(){
             const env = {

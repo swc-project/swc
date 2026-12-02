@@ -17,20 +17,7 @@ var env = {
     hasError: !1
 };
 try {
-    _ts_add_disposable_resource(env, _define_property({}, Symbol.dispose, function() {}), !1), function() {
-        var env = {
-            stack: [],
-            error: void 0,
-            hasError: !1
-        };
-        try {
-            _ts_add_disposable_resource(env, _define_property({}, Symbol.dispose, function() {}), !1);
-        } catch (e) {
-            env.error = e, env.hasError = !0;
-        } finally{
-            _ts_dispose_resources(env);
-        }
-    }(), N || (N = {});
+    _ts_add_disposable_resource(env, _define_property({}, Symbol.dispose, function() {}), !1);
     var N, env1 = {
         stack: [],
         error: void 0,
@@ -42,6 +29,19 @@ try {
         env1.error = e, env1.hasError = !0;
     } finally{
         _ts_dispose_resources(env1);
+    }
+    N || (N = {});
+    var env2 = {
+        stack: [],
+        error: void 0,
+        hasError: !1
+    };
+    try {
+        _ts_add_disposable_resource(env2, _define_property({}, Symbol.dispose, function() {}), !1);
+    } catch (e) {
+        env2.error = e, env2.hasError = !0;
+    } finally{
+        _ts_dispose_resources(env2);
     }
     var env11 = {
         stack: [],
@@ -57,18 +57,18 @@ try {
     }
     switch(Math.random()){
         case 0:
-            var env2 = {
+            var env21 = {
                 stack: [],
                 error: void 0,
                 hasError: !1
             };
             try {
-                _ts_add_disposable_resource(env2, _define_property({}, Symbol.dispose, function() {}), !1);
+                _ts_add_disposable_resource(env21, _define_property({}, Symbol.dispose, function() {}), !1);
                 break;
             } catch (e) {
-                env2.error = e, env2.hasError = !0;
+                env21.error = e, env21.hasError = !0;
             } finally{
-                _ts_dispose_resources(env2);
+                _ts_dispose_resources(env21);
             }
         case 1:
             var env3 = {
