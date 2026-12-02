@@ -141,6 +141,7 @@ impl Optimizer<'_> {
         &mut self,
         scope: SyntaxContext,
         params: &mut Vec<T>,
+        is_arrow: bool,
         arg_is_empty: bool,
     ) {
         if !self.options.unused {
@@ -152,7 +153,7 @@ impl Optimizer<'_> {
                 return;
             }
 
-            if !scope.contains(ScopeData::IS_ARROW) && scope.contains(ScopeData::USED_ARGUMENTS) {
+            if !is_arrow && scope.contains(ScopeData::USED_ARGUMENTS) {
                 return;
             }
         }
