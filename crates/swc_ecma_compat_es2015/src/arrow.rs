@@ -8,6 +8,10 @@ use swc_ecma_utils::{
 };
 use swc_ecma_visit::{noop_visit_mut_type, visit_mut_pass, InjectVars, VisitMut, VisitMutWith};
 
+mod inline;
+
+use self::inline::Evaluation;
+
 /// Compile ES2015 arrow functions to ES5
 ///
 ///# Example
@@ -59,6 +63,7 @@ use swc_ecma_visit::{noop_visit_mut_type, visit_mut_pass, InjectVars, VisitMut, 
 pub fn arrow(unresolved_mark: Mark) -> impl Pass + VisitMut + InjectVars {
     visit_mut_pass(Arrow {
         in_subclass: false,
+        evaluation: Evaluation::Statements,
         hoister: FnEnvHoister::new(SyntaxContext::empty().apply_mark(unresolved_mark)),
     })
 }
@@ -66,6 +71,7 @@ pub fn arrow(unresolved_mark: Mark) -> impl Pass + VisitMut + InjectVars {
 #[derive(Default)]
 struct Arrow {
     in_subclass: bool,
+    evaluation: Evaluation,
     hoister: FnEnvHoister,
 }
 
@@ -73,22 +79,41 @@ impl VisitMut for Arrow {
     noop_visit_mut_type!(fail);
 
     fn visit_mut_class(&mut self, c: &mut Class) {
-        let old = self.in_subclass;
-
-        if c.super_class.is_some() {
-            self.in_subclass = true;
-        }
+        let old = mem::replace(&mut self.in_subclass, c.super_class.is_some());
         c.visit_mut_children_with(self);
         self.in_subclass = old;
     }
 
+    fn visit_mut_class_prop(&mut self, prop: &mut ClassProp) {
+        prop.decorators.visit_mut_with(self);
+        prop.key.visit_mut_with(self);
+        self.visit_in_evaluation(&mut prop.value, Evaluation::Inline);
+    }
+
+    fn visit_mut_private_prop(&mut self, prop: &mut PrivateProp) {
+        prop.decorators.visit_mut_with(self);
+        self.visit_in_evaluation(&mut prop.value, Evaluation::Inline);
+    }
+
+    fn visit_mut_auto_accessor(&mut self, prop: &mut AutoAccessor) {
+        prop.decorators.visit_mut_with(self);
+        prop.key.visit_mut_with(self);
+        self.visit_in_evaluation(&mut prop.value, Evaluation::Inline);
+    }
+
     fn visit_mut_constructor(&mut self, c: &mut Constructor) {
-        c.params.visit_mut_children_with(self);
+        c.key.visit_mut_with(self);
+        let params = if self.in_subclass {
+            Evaluation::BeforeSuper
+        } else {
+            Evaluation::Inline
+        };
+        self.visit_in_evaluation(&mut c.params, params);
 
         if let Some(body) = &mut c.body {
             let old_rep = self.hoister.take();
 
-            body.visit_mut_with(self);
+            self.visit_in_evaluation(body, Evaluation::Statements);
 
             if self.in_subclass {
                 let (decl, this_id) =
@@ -110,6 +135,12 @@ impl VisitMut for Arrow {
         }
     }
 
+    fn visit_mut_call_expr(&mut self, call: &mut CallExpr) {
+        if self.evaluation == Evaluation::Statements || !self.lower_inline_iife(call) {
+            call.visit_mut_children_with(self);
+        }
+    }
+
     fn visit_mut_expr(&mut self, expr: &mut Expr) {
         match expr {
             Expr::Arrow(ArrowExpr {
@@ -123,7 +154,8 @@ impl VisitMut for Arrow {
                 // First, hoist `this` references in params
                 params.visit_mut_with(&mut self.hoister);
                 // Then, convert nested arrow functions in params
-                params.visit_mut_with(self);
+                let parameters = self.evaluation.parameter_scope();
+                self.visit_in_evaluation(params, parameters);
 
                 let params: Vec<Param> = params
                     .take()
@@ -142,7 +174,7 @@ impl VisitMut for Arrow {
                 body.visit_mut_with(&mut self.hoister);
 
                 // Then, convert nested arrow functions
-                body.visit_mut_with(self);
+                self.visit_in_evaluation(body, Evaluation::Statements);
 
                 let fn_expr = Function {
                     decorators: Vec::new(),
@@ -179,9 +211,12 @@ impl VisitMut for Arrow {
 
     fn visit_mut_function(&mut self, f: &mut Function) {
         let old_rep = self.hoister.take();
-
-        f.visit_mut_children_with(self);
-
+        self.visit_in_evaluation(&mut f.params, Evaluation::Inline);
+        f.this_param.visit_mut_with(self);
+        f.decorators.visit_mut_with(self);
+        self.visit_in_evaluation(&mut f.body, Evaluation::Statements);
+        f.type_params.visit_mut_with(self);
+        f.return_type.visit_mut_with(self);
         let decl = mem::replace(&mut self.hoister, old_rep).to_stmt();
 
         if let (Some(body), Some(stmt)) = (&mut f.body, decl) {

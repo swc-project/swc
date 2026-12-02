@@ -1,3 +1,5 @@
+use std::mem;
+
 use rustc_hash::FxHashMap;
 use swc_atoms::{atom, Atom};
 use swc_common::{
@@ -21,12 +23,13 @@ use self::{
     class_name_tdz::ClassNameTdzFolder,
     member_init::{MemberInit, MemberInitRecord, PrivAccessor, PrivMethod, PrivProp, PubProp},
     private_field::{
-        dup_private_method, visit_private_in_expr, BrandCheckHandler, Private,
-        PrivateAccessVisitor, PrivateKind, PrivateRecord,
+        dup_private_method, visit_private_accesses, BrandCheckHandler, Private, PrivateKind,
+        PrivateRecord,
     },
     this_in_static::{NewTargetInProp, ThisInStaticFolder},
     used_name::UsedNameCollector,
 };
+use crate::temporary_vars::{visit_arrow_body, visit_mut_temp_scopes, ScopedVisitor, TempScope};
 
 mod class_name_tdz;
 mod member_init;
@@ -46,6 +49,7 @@ pub fn class_properties(config: Config, unresolved_mark: Mark) -> impl Pass {
         c: config,
         private: PrivateRecord::new(),
         extra: ClassExtra::default(),
+        temp_scope: TempScope::default(),
         unresolved_mark,
     })
 }
@@ -63,7 +67,14 @@ struct ClassProperties {
     extra: ClassExtra,
     c: Config,
     private: PrivateRecord,
+    temp_scope: TempScope,
     unresolved_mark: Mark,
+}
+
+impl ScopedVisitor for ClassProperties {
+    fn temp_scope(&mut self) -> &mut TempScope {
+        &mut self.temp_scope
+    }
 }
 
 #[derive(Default)]
@@ -140,15 +151,21 @@ impl Take for ClassExtra {
 impl VisitMut for ClassProperties {
     noop_visit_mut_type!(fail);
 
+    visit_mut_temp_scopes!();
+
     fn visit_mut_module_items(&mut self, n: &mut Vec<ModuleItem>) {
-        self.visit_mut_stmt_like(n);
+        self.with_temp_scope(TempScope::StatementList, |visitor| {
+            visitor.visit_mut_stmt_like(n)
+        });
 
         self.extra.take().prepend_with(n)
     }
 
     fn visit_mut_stmts(&mut self, n: &mut Vec<Stmt>) {
         let old = self.extra.take();
-        self.visit_mut_stmt_like(n);
+        self.with_temp_scope(TempScope::StatementList, |visitor| {
+            visitor.visit_mut_stmt_like(n)
+        });
 
         self.extra.take().prepend_with(n);
 
@@ -179,7 +196,14 @@ impl VisitMut for ClassProperties {
                     stmts,
                 });
             }
-            _ => body.visit_mut_children_with(self),
+            _ => visit_arrow_body(body, self, |visitor, expr| {
+                let outer = visitor.extra.take();
+                expr.visit_mut_with(visitor);
+                let extra = mem::replace(&mut visitor.extra, outer);
+                let mut stmts = Vec::new();
+                extra.prepend_with(&mut stmts);
+                stmts
+            }),
         };
     }
 
@@ -307,6 +331,16 @@ impl VisitMut for ClassProperties {
 }
 
 impl ClassProperties {
+    fn lowered_field_scope(&self, is_static: bool) -> TempScope {
+        // Static initializers run during class evaluation. An instance
+        // initializer runs later, once for each construction.
+        if is_static {
+            self.temp_scope
+        } else {
+            TempScope::Inline
+        }
+    }
+
     fn visit_mut_stmt_like<T>(&mut self, stmts: &mut Vec<T>)
     where
         T: StmtLike + ModuleItemLike + VisitMutWith<Self> + From<Stmt>,
@@ -543,11 +577,12 @@ impl ClassProperties {
                             span: c_span,
                             mut expr,
                         }) if should_create_vars_for_method_names && !is_literal(&*expr) => {
-                            vars.extend(visit_private_in_expr(
+                            vars.extend(visit_private_accesses(
                                 &mut expr,
                                 &self.private,
                                 self.c,
                                 self.unresolved_mark,
+                                self.temp_scope,
                             ));
 
                             expr.visit_mut_with(&mut ClassNameTdzFolder {
@@ -591,11 +626,12 @@ impl ClassProperties {
 
                     match &mut prop.key {
                         PropName::Computed(key) if !is_literal(&key.expr) => {
-                            vars.extend(visit_private_in_expr(
+                            vars.extend(visit_private_accesses(
                                 &mut key.expr,
                                 &self.private,
                                 self.c,
                                 self.unresolved_mark,
+                                self.temp_scope,
                             ));
                             let (ident, aliased) = if let Expr::Ident(i) = &*key.expr {
                                 if used_key_names.contains(&i.sym) {
@@ -624,11 +660,12 @@ impl ClassProperties {
 
                     value.visit_mut_with(&mut NewTargetInProp);
 
-                    vars.extend(visit_private_in_expr(
+                    vars.extend(visit_private_accesses(
                         &mut value,
                         &self.private,
                         self.c,
                         self.unresolved_mark,
+                        self.lowered_field_scope(prop.is_static),
                     ));
 
                     if prop.is_static {
@@ -709,11 +746,12 @@ impl ClassProperties {
                                 in_pat: false,
                             });
                         }
-                        vars.extend(visit_private_in_expr(
+                        vars.extend(visit_private_accesses(
                             &mut *value,
                             &self.private,
                             self.c,
                             self.unresolved_mark,
+                            self.lowered_field_scope(prop.is_static),
                         ));
                     }
 
@@ -965,12 +1003,13 @@ impl ClassProperties {
         }
 
         if should_visit_private {
-            private_method_fn_decls.visit_mut_with(&mut PrivateAccessVisitor {
-                private: &self.private,
-                vars: Vec::new(),
-                c: self.c,
-                unresolved_mark: self.unresolved_mark,
-            });
+            vars.extend(visit_private_accesses(
+                &mut private_method_fn_decls,
+                &self.private,
+                self.c,
+                self.unresolved_mark,
+                self.temp_scope,
+            ));
         }
 
         let mut extra_stmts = extra_inits.into_init_static(class_ident.clone());
@@ -978,12 +1017,13 @@ impl ClassProperties {
         extra_stmts.extend(private_method_fn_decls);
 
         if should_visit_private {
-            members.visit_mut_with(&mut PrivateAccessVisitor {
-                private: &self.private,
-                vars: Vec::new(),
-                c: self.c,
-                unresolved_mark: self.unresolved_mark,
-            });
+            vars.extend(visit_private_accesses(
+                &mut members,
+                &self.private,
+                self.c,
+                self.unresolved_mark,
+                self.temp_scope,
+            ));
         }
 
         self.private.pop();
