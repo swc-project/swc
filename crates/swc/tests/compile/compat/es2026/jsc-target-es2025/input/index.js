@@ -1,4 +1,4 @@
-// `es2025` preserves ES2025 regex features, while lowering ES2026 `using`
+// `es2025` preserves ES2025 regex features, while lowering ES2027 `using`
 // declarations.
 export const duplicateNamedGroups = /(?<y>a)|(?<y>b)/;
 export const modifiers = /(?i:a)b/;

@@ -1,6 +1,6 @@
 import { _ as _ts_add_disposable_resource } from "@swc/helpers/_/_ts_add_disposable_resource";
 import { _ as _ts_dispose_resources } from "@swc/helpers/_/_ts_dispose_resources";
-// `es2025` preserves ES2025 regex features, while lowering ES2026 `using`
+// `es2025` preserves ES2025 regex features, while lowering ES2027 `using`
 // declarations.
 export const duplicateNamedGroups = /(?<y>a)|(?<y>b)/;
 export const modifiers = /(?i:a)b/;

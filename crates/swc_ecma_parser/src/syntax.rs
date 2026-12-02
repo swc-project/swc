@@ -383,7 +383,7 @@ pub struct EsSyntax {
     #[serde(default)]
     pub auto_accessors: bool,
 
-    /// Stage 4 (ES2026)
+    /// Stage 4 (ES2027)
     /// Always true in swc
     #[serde(default)]
     pub explicit_resource_management: bool,

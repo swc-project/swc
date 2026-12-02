@@ -1,6 +1,6 @@
-//! ES2026: Explicit Resource Management
+//! ES2027: Explicit Resource Management
 //!
-//! This module transforms ES2026 `using` and `await using` declarations into
+//! This module transforms ES2027 `using` and `await using` declarations into
 //! `try`/`catch`/`finally` blocks using `_ts_add_disposable_resource` and
 //! `_ts_dispose_resources` helpers.
 //!

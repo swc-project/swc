@@ -4,6 +4,6 @@
             "syntax": "ecmascript",
             "explicitResourceManagement": true
         },
-        "target": "es2026"
+        "target": "esnext"
     }
 }

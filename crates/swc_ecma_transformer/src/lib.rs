@@ -20,6 +20,7 @@ mod es2020;
 mod es2021;
 mod es2022;
 mod es2026;
+mod es2027;
 #[cfg(feature = "es3")]
 mod es3;
 mod hook_utils;
@@ -49,6 +50,7 @@ pub fn transform_hook(options: Options) -> impl VisitMutHook<TraverseCtx> {
     let hook = hook.chain_optional(options.decorator.map(crate::decorators::hook));
     let hook = hook.chain_optional(options.jsx.map(crate::jsx::hook));
 
+    let hook = hook.chain(crate::es2027::hook(options.env.es2027));
     let hook = hook.chain(crate::es2026::hook(options.env.es2026));
     let hook = hook.chain(crate::es2022::hook(options.env.es2022));
     let hook = hook.chain(crate::es2021::hook(options.env.es2021));
@@ -112,8 +114,8 @@ where
     }
 }
 
-pub fn es2026_explicit_resource_management() -> impl Pass {
-    hook_pass(crate::es2026::explicit_resource_management::hook())
+pub fn es2027_explicit_resource_management() -> impl Pass {
+    hook_pass(crate::es2027::explicit_resource_management::hook())
 }
 
 pub fn es2022_static_blocks() -> impl Pass {

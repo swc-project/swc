@@ -101,9 +101,9 @@ where
         t.lookbehind_assertion = false;
     }
 
-    // ES2026
+    // ES2027
     if !caniuse(Feature::ExplicitResourceManagement) {
-        options.env.es2026.explicit_resource_management = true;
+        options.env.es2027.explicit_resource_management = true;
     }
 
     // ES2022
@@ -822,8 +822,9 @@ impl Caniuse for EsVersion {
         }
 
         match feature {
-            // ES2026
-            Feature::ExplicitResourceManagement => *self >= EsVersion::Es2026,
+            // ES2027. No `EsVersion` other than `EsNext` (handled above)
+            // includes it.
+            Feature::ExplicitResourceManagement => false,
 
             // ES2025
             Feature::DuplicateNamedCapturingGroupsRegex | Feature::RegexpModifiers => {
