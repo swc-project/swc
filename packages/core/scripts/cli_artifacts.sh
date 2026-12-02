@@ -21,9 +21,24 @@ do
   echo "Cli binary path $CLI_BINARY_PATH"
 
   if [ -f "$CLI_BINARY_PATH" ]; then
-      chmod +x $CLI_BINARY_PATH
-      mv -v $CLI_BINARY_PATH ./artifacts_cli/swc-$BINDING_ABI
+      chmod +x "$CLI_BINARY_PATH"
+      mv -v "$CLI_BINARY_PATH" ./artifacts_cli/swc-$BINDING_ABI
   elif [ -f "$CLI_BINARY_PATH.exe" ]; then
-      mv -v $CLI_BINARY_PATH.exe ./artifacts_cli/swc-$BINDING_ABI.exe
+      mv -v "$CLI_BINARY_PATH.exe" ./artifacts_cli/swc-$BINDING_ABI.exe
   fi
+
+  case "$BINDING_ABI" in
+    darwin-arm64|darwin-x64)
+      WORKER_BINARY_PATH=$(dirname "$filename")/swcx-worker-$BINDING_ABI
+      test -f "$WORKER_BINARY_PATH"
+      test -f "./artifacts_cli/swc-$BINDING_ABI"
+      cmp -s "$WORKER_BINARY_PATH" "./artifacts_cli/swc-$BINDING_ABI"
+      chmod +x "$WORKER_BINARY_PATH"
+      mv -v "$WORKER_BINARY_PATH" "./artifacts_cli/swcx-worker-$BINDING_ABI"
+      ;;
+  esac
+done
+
+for abi in darwin-arm64 darwin-x64; do
+  test -f "./artifacts_cli/swcx-worker-$abi"
 done

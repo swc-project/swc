@@ -439,6 +439,10 @@ fn emit_stdout_output(file_path: &Path, output: TransformOutput) {
 }
 
 impl CompileOptions {
+    pub(crate) fn has_single_file_output(&self) -> bool {
+        self.out_file.is_some() && self.files.len() == 1 && self.files[0].is_file() && !self.watch
+    }
+
     fn build_transform_options(&self, file_path: &Option<&Path>) -> anyhow::Result<Options> {
         let config_file = self.config_file.as_ref().map(|config_file_path| {
             ConfigFile::Str(config_file_path.to_string_lossy().to_string())

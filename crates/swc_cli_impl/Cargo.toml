@@ -25,6 +25,7 @@ plugin = [
 ]
 
 [dependencies]
+jsonc-parser = { workspace = true, features = ["serde"] }
 anyhow = { workspace = true, default-features = false }
 clap = { version = "4.0.0", features = [
   "derive",

@@ -5281,6 +5281,7 @@ dependencies = [
  "base64 0.22.1",
  "clap",
  "glob",
+ "jsonc-parser",
  "notify",
  "par-core",
  "par-iter",

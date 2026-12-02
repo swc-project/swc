@@ -115,6 +115,8 @@ jobs:
                 cargo build --manifest-path ../../bindings/swc_cli/Cargo.toml --release --features plugin --target x86_64-apple-darwin
                 cp ../../target/x86_64-apple-darwin/release/swc .
                 chmod +x ./swc
+                sh ../../scripts/verify_swc_cli_worker.sh ./swc
+                cp ./swc ./swcx-worker-darwin-x64
               fi
               pnpm build --target x86_64-apple-darwin
               strip -x *.node
@@ -173,7 +175,7 @@ jobs:
               else
                 RUSTFLAGS='-C target-feature=+sse2 -C target-feature=-crt-static' pnpm build --target x86_64-unknown-linux-musl
               fi
-          - host: macos-latest
+          - host: macos-15-xlarge
             target: aarch64-apple-darwin
             build: |
               sudo rm -Rf /Library/Developer/CommandLineTools/SDKs/*;
@@ -185,6 +187,8 @@ jobs:
                 cargo build --manifest-path ../../bindings/swc_cli/Cargo.toml --release --features plugin --target aarch64-apple-darwin
                 cp ../../target/aarch64-apple-darwin/release/swc .
                 chmod +x ./swc
+                sh ../../scripts/verify_swc_cli_worker.sh ./swc
+                cp ./swc ./swcx-worker-darwin-arm64
               fi
               pnpm build --target aarch64-apple-darwin
           - host: ubuntu-latest
@@ -509,6 +513,14 @@ jobs:
           ls -R ./artifacts
           ls -R ./artifacts_cli
           npm run artifacts
+
+      - name: Preserve verified Darwin worker assets
+        if: matrix.package == 'core'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-cli-workers-${{ inputs.buildType }}-${{ inputs.version }}
+          path: packages/core/artifacts_cli/swcx-worker-darwin-*
+          if-no-files-found: error
 
       - name: List npm
         shell: bash
@@ -1046,11 +1058,40 @@ jobs:
           path: target/native-gate.json
           if-no-files-found: error
 
+  publish-cli-assets:
+    name: Publish verified CLI release assets
+    environment: publish
+    if: ${{ !inputs.onlyCarrierTests && !inputs.skipPublishing }}
+    needs: [verify-native-release]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.sourceRef || format('v{0}', inputs.version) }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-npm-${{ inputs.buildType }}-core-${{ inputs.version }}
+          path: target/npm/core
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: native-cli-workers-${{ inputs.buildType }}-${{ inputs.version }}
+          path: packages/core/artifacts_cli
+      - name: Upload and verify CLI release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: v${{ inputs.version }}
+        run: |
+          cp -p target/npm/core/cli/* packages/core/artifacts_cli/
+          ./scripts/cli_upload_gh_release.sh
+
   publish:
     name: Publish verified ${{ matrix.package }}@${{ inputs.version }}
     environment: publish
     if: ${{ !inputs.onlyCarrierTests && !inputs.skipPublishing }}
-    needs: [verify-native-release]
+    needs: [verify-native-release, publish-cli-assets]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -1083,15 +1124,6 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/native/publish.mjs "$PACKAGE" "target/npm/$PACKAGE" target/native-gate.json
-      - name: Upload existing CLI binaries to GitHub release
-        if: matrix.package == 'core'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: v${{ inputs.version }}
-        run: |
-          mkdir -p packages/core/artifacts_cli
-          cp -p target/npm/core/cli/* packages/core/artifacts_cli/
-          ./scripts/cli_upload_gh_release.sh
 
   publish-wasm:
     environment: publish

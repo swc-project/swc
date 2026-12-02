@@ -42,7 +42,17 @@ test("all products share a gate and publication cannot rebuild artifacts", () =>
         ),
         new Set(Object.keys(targets))
     );
-    assert.deepEqual(workflow.jobs.publish.needs, ["verify-native-release"]);
+    assert.deepEqual(workflow.jobs.publish.needs, ["verify-native-release", "publish-cli-assets"]);
+    assert.deepEqual(workflow.jobs["publish-cli-assets"].needs, ["verify-native-release"]);
+    const workerUpload = workflow.jobs.assemble.steps.find(
+        (step) => step.name === "Preserve verified Darwin worker assets"
+    );
+    assert.equal(workerUpload.if, "matrix.package == 'core'");
+    assert(workerUpload.with.name.startsWith("native-cli-workers-"));
+    const workerDownload = workflow.jobs["publish-cli-assets"].steps.find(
+        (step) => step.with?.name?.startsWith("native-cli-workers-")
+    );
+    assert.equal(workerDownload.with.name, workerUpload.with.name);
     assert.deepEqual(workflow.jobs.assemble.needs, ["build"]);
     assert(
         workflow.jobs["verify-native-release"].needs.includes(
