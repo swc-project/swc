@@ -108,21 +108,19 @@ where
     // because it transforms into private static property
 
     let pass = add!(pass, ClassStaticBlock, es2022::static_blocks());
-    let pass = (
+    let pass = add!(
         pass,
-        Optional::new(
-            es2022::class_properties(
-                es2022::class_properties::Config {
-                    private_as_properties: loose || assumptions.private_fields_as_properties,
-                    set_public_fields: loose || assumptions.set_public_class_fields,
-                    constant_super: loose || assumptions.constant_super,
-                    no_document_all: loose || assumptions.no_document_all,
-                    pure_getter: loose || assumptions.pure_getters,
-                },
-                unresolved_mark,
-            ),
-            !caniuse(Feature::ClassProperties) || !caniuse(Feature::PrivateMethods),
-        ),
+        ClassProperties,
+        es2022::class_properties(
+            es2022::class_properties::Config {
+                private_as_properties: loose || assumptions.private_fields_as_properties,
+                set_public_fields: loose || assumptions.set_public_class_fields,
+                constant_super: loose || assumptions.constant_super,
+                no_document_all: loose || assumptions.no_document_all,
+                pure_getter: loose || assumptions.pure_getters,
+            },
+            unresolved_mark
+        )
     );
 
     if !caniuse(Feature::PrivatePropertyInObject) {
@@ -765,6 +763,18 @@ impl Caniuse for FeatureConfig {
         //
         // An explicit `exclude` of object rest/spread is still respected above.
         if feature == Feature::ObjectRestSpread && !self.caniuse(Feature::Destructuring) {
+            return false;
+        }
+
+        // `es2022::class_properties` lowers both class fields and private
+        // methods/accessors. A target can support class fields natively while
+        // still needing private methods lowered (for example, Chrome 74-83 or
+        // Safari 14.1). Thus `class_properties` is also required when
+        // `Feature::PrivateMethods` is not supported.
+        //
+        // An explicit `exclude` of `transform-class-properties` is still
+        // respected above.
+        if feature == Feature::ClassProperties && !self.caniuse(Feature::PrivateMethods) {
             return false;
         }
 

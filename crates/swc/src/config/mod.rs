@@ -963,14 +963,8 @@ impl Options {
                 ({
                     let native_class_properties = !assumptions.set_public_class_fields
                         && feature_config.as_ref().map_or_else(
-                            || {
-                                target.caniuse(Feature::ClassProperties)
-                                    && target.caniuse(Feature::PrivateMethods)
-                            },
-                            |env| {
-                                env.caniuse(Feature::ClassProperties)
-                                    && env.caniuse(Feature::PrivateMethods)
-                            },
+                            || target.caniuse(Feature::ClassProperties),
+                            |env| env.caniuse(Feature::ClassProperties),
                         );
 
                     let ts_config = typescript::Config {

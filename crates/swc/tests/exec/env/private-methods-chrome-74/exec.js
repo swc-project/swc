@@ -41,7 +41,7 @@ class WithPrivateMethod extends Base {
 expect(WithPrivateMethod.s).toBe(42);
 expect(new WithPrivateMethod().run()).toBe(27);
 
-// Nested: native outer -> lowered inner
+// Nested class accessing outer private fields and shadowing a private name
 class NativeOuter {
     #outerField = 10;
     #shadowed = 100;
@@ -77,7 +77,7 @@ expect(nativeOuter.hasOuterField(nativeOuter)).toBe(true);
 expect(nativeOuter.hasOuterField({})).toBe(false);
 expect(nativeOuter.getShadowed()).toBe(100);
 
-// Nested: lowered outer -> native inner (including shadowing, super_class, field initializer)
+// Nested class accessing outer private methods, extends clause, and shadowing
 class LoweredOuter {
     #outerMethod() {
         return 10;
