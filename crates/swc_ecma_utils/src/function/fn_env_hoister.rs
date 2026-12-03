@@ -28,6 +28,7 @@ pub struct FnEnvHoister {
     super_set: SuperField,
     super_update: SuperField,
 
+    visit_class_evaluation: bool,
     arguments_disabled: bool,
     this_disabled: bool,
     super_disabled: bool,
@@ -70,6 +71,18 @@ impl FnEnvHoister {
         mem::swap(self, &mut new);
 
         new
+    }
+
+    /// Collect captures for a function called during the enclosing expression.
+    #[doc(hidden)]
+    pub fn capture_inline(&self, body: &mut FunctionBody) -> Vec<VarDeclarator> {
+        let mut captures = Self {
+            unresolved_ctxt: self.unresolved_ctxt,
+            visit_class_evaluation: true,
+            ..Default::default()
+        };
+        body.visit_mut_with(&mut captures);
+        captures.to_decl()
     }
 
     pub fn to_decl(self) -> Vec<VarDeclarator> {
@@ -356,8 +369,37 @@ impl VisitMut for FnEnvHoister {
         }
     }
 
-    /// Don't recurse into constructor
-    fn visit_mut_class(&mut self, _: &mut Class) {}
+    fn visit_mut_class(&mut self, class: &mut Class) {
+        if !self.visit_class_evaluation {
+            return;
+        }
+
+        // The class body has its own receiver. Heritage, computed names and
+        // decorators are still evaluated in the enclosing lexical environment.
+        class.decorators.visit_mut_with(self);
+        class.super_class.visit_mut_with(self);
+        for member in &mut class.body {
+            match member {
+                ClassMember::Method(method) => {
+                    method.key.visit_mut_with(self);
+                    method.function.decorators.visit_mut_with(self);
+                }
+                ClassMember::PrivateMethod(method) => {
+                    method.function.decorators.visit_mut_with(self);
+                }
+                ClassMember::ClassProp(prop) => {
+                    prop.key.visit_mut_with(self);
+                    prop.decorators.visit_mut_with(self);
+                }
+                ClassMember::PrivateProp(prop) => prop.decorators.visit_mut_with(self),
+                ClassMember::AutoAccessor(accessor) => {
+                    accessor.key.visit_mut_with(self);
+                    accessor.decorators.visit_mut_with(self);
+                }
+                _ => {}
+            }
+        }
+    }
 
     fn visit_mut_expr(&mut self, e: &mut Expr) {
         match e {

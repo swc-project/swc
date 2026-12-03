@@ -5,11 +5,16 @@ use swc_atoms::Atom;
 use swc_common::{errors::HANDLER, util::take::Take, Mark, Span, Spanned, SyntaxContext, DUMMY_SP};
 use swc_ecma_ast::*;
 use swc_ecma_transforms_base::helper;
-use swc_ecma_utils::{alias_ident_for, alias_if_required, prepend_stmt, quote_ident, ExprFactory};
+use swc_ecma_utils::{alias_ident_for, alias_if_required, quote_ident, ExprFactory};
 use swc_ecma_visit::{noop_visit_mut_type, VisitMut, VisitMutWith};
 
 use super::Config;
-use crate::optional_chaining_impl::optional_chaining_impl;
+use crate::{
+    optional_chaining_impl::optional_chaining_impl,
+    temporary_vars::{
+        declare_inline_temps, visit_mut_temp_scopes, ScopedVisitor, TempScope, TempVarVisitor,
+    },
+};
 
 pub(super) struct Private {
     pub mark: Mark,
@@ -149,56 +154,53 @@ impl VisitMut for BrandCheckHandler<'_> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 enum PrivateAccessType {
     Get,
+    GetWithReceiver,
     DestructureSet,
     Update,
 }
 
 pub(super) struct PrivateAccessVisitor<'a> {
-    pub vars: Vec<VarDeclarator>,
-    pub private: &'a PrivateRecord,
-    pub c: Config,
-    pub unresolved_mark: Mark,
+    vars: Vec<VarDeclarator>,
+    temp_scope: TempScope,
+    private: &'a PrivateRecord,
+    c: Config,
+    unresolved_mark: Mark,
 }
 
-macro_rules! take_vars {
-    ($name:ident, $T:tt) => {
-        fn $name(&mut self, f: &mut $T) {
-            let old_var = self.vars.take();
+impl ScopedVisitor for PrivateAccessVisitor<'_> {
+    fn temp_scope(&mut self) -> &mut TempScope {
+        &mut self.temp_scope
+    }
+}
 
-            if f.body.is_none() {
-                return;
-            }
-
-            f.visit_mut_children_with(self);
-
-            if !self.vars.is_empty() {
-                prepend_stmt(
-                    &mut f.body.as_mut().unwrap().stmts,
-                    VarDecl {
-                        span: DUMMY_SP,
-                        kind: VarDeclKind::Var,
-                        decls: self.vars.take(),
-
-                        ..Default::default()
-                    }
-                    .into(),
-                )
-            }
-
-            self.vars = old_var;
-        }
-    };
+impl TempVarVisitor for PrivateAccessVisitor<'_> {
+    fn temp_vars(&mut self) -> &mut Vec<VarDeclarator> {
+        &mut self.vars
+    }
 }
 
 // super.#sdsa is invalid
 impl VisitMut for PrivateAccessVisitor<'_> {
     noop_visit_mut_type!(fail);
 
-    take_vars!(visit_mut_function, Function);
+    visit_mut_temp_scopes!();
 
-    take_vars!(visit_mut_constructor, Constructor);
+    fn visit_mut_arrow_function_body(&mut self, body: &mut ArrowFunctionBody) {
+        self.visit_arrow_body_with_temps(body);
+    }
+
+    fn visit_mut_function_body(&mut self, body: &mut FunctionBody) {
+        self.visit_stmts_with_temps(&mut body.stmts);
+    }
 
     fn visit_mut_expr(&mut self, e: &mut Expr) {
+        if self.temp_scope == TempScope::Inline {
+            // Keep the chain and its private receiver in one evaluation.
+            let (_, vars) = self.collect_inline_temps(|visitor| visitor.visit_mut_expr(e));
+            declare_inline_temps(e, vars);
+            return;
+        }
+
         if let Expr::OptChain(opt) = e {
             let is_private_access = match &*opt.base {
                 OptChainBase::Member(MemberExpr {
@@ -409,7 +411,7 @@ impl VisitMut for PrivateAccessVisitor<'_> {
                 tpl.visit_mut_with(self);
 
                 let (expr, this) =
-                    self.convert_private_member(&mut tag, PrivateAccessType::Get, None);
+                    self.convert_private_member(&mut tag, PrivateAccessType::GetWithReceiver, None);
 
                 if let Some(this) = this {
                     *e = TaggedTpl {
@@ -446,8 +448,11 @@ impl VisitMut for PrivateAccessVisitor<'_> {
                 callee.visit_mut_with(self);
                 args.visit_mut_with(self);
 
-                let (expr, this) =
-                    self.convert_private_member(&mut callee, PrivateAccessType::Get, None);
+                let (expr, this) = self.convert_private_member(
+                    &mut callee,
+                    PrivateAccessType::GetWithReceiver,
+                    None,
+                );
                 if let Some(this) = this {
                     *e = CallExpr {
                         span: *span,
@@ -563,20 +568,22 @@ impl VisitMut for PrivateAccessVisitor<'_> {
     }
 }
 
-pub(super) fn visit_private_in_expr(
-    expr: &mut Expr,
-    private: &PrivateRecord,
+pub(super) fn visit_private_accesses<'a>(
+    node: &mut impl VisitMutWith<PrivateAccessVisitor<'a>>,
+    private: &'a PrivateRecord,
     config: Config,
     unresolved_mark: Mark,
+    temp_scope: TempScope,
 ) -> Vec<VarDeclarator> {
     let mut priv_visitor = PrivateAccessVisitor {
         private,
         vars: Vec::new(),
+        temp_scope,
         c: config,
         unresolved_mark,
     };
 
-    expr.visit_mut_with(&mut priv_visitor);
+    node.visit_mut_with(&mut priv_visitor);
 
     priv_visitor.vars
 }
@@ -586,25 +593,20 @@ impl PrivateAccessVisitor<'_> {
     /// Child expressions retain their own access modes. `access_type` applies
     /// only to this member.
     ///
-    /// Returns the lowered expression and an optional receiver for calls.
-    /// Write accesses consume their receiver and return `None`.
-    ///
-    /// For read accesses, `obj_alias` reuses an already declared receiver
-    /// alias.
+    /// `GetWithReceiver` also returns a receiver for a call or tagged
+    /// template. A compound assignment can reuse `obj_alias` for its read.
     fn convert_private_member(
         &mut self,
         e: &mut MemberExpr,
         access_type: PrivateAccessType,
         obj_alias: Option<Ident>,
     ) -> (Expr, Option<Expr>) {
-        let is_alias_initialized = obj_alias.is_some();
-
         let n = match &e.prop {
             MemberProp::PrivateName(n) => n,
             _ => return (e.take().into(), None),
         };
 
-        let mut obj = e.obj.take();
+        let obj = e.obj.take();
 
         let (mark, kind, class_name) = self.private.get(n.span, &n.name);
         if mark == Mark::root() {
@@ -662,6 +664,8 @@ impl PrivateAccessVisitor<'_> {
                 _ => {}
             }
 
+            let receiver = (access_type == PrivateAccessType::GetWithReceiver)
+                .then(|| class_name.clone().into());
             if kind.is_method() {
                 let h = helper!(class_static_private_method_get);
 
@@ -677,7 +681,7 @@ impl PrivateAccessVisitor<'_> {
                         ..Default::default()
                     }
                     .into(),
-                    Some(class_name.clone().into()),
+                    receiver,
                 );
             }
 
@@ -691,7 +695,7 @@ impl PrivateAccessVisitor<'_> {
                     ..Default::default()
                 }
                 .into(),
-                Some(class_name.clone().into()),
+                receiver,
             )
         } else {
             match access_type {
@@ -728,7 +732,9 @@ impl PrivateAccessVisitor<'_> {
                     )
                 }
 
-                PrivateAccessType::Get if kind.is_writeonly() => {
+                PrivateAccessType::Get | PrivateAccessType::GetWithReceiver
+                    if kind.is_writeonly() =>
+                {
                     let helper = helper!(write_only_error);
                     let expr = Box::new(
                         CallExpr {
@@ -739,101 +745,82 @@ impl PrivateAccessVisitor<'_> {
                         }
                         .into(),
                     );
+                    let receiver =
+                        (access_type == PrivateAccessType::GetWithReceiver).then(|| (*obj).clone());
                     (
                         SeqExpr {
                             span: DUMMY_SP,
-                            exprs: vec![obj.clone(), expr],
+                            exprs: vec![obj, expr],
                         }
                         .into(),
-                        Some(*obj),
+                        receiver,
                     )
                 }
 
-                PrivateAccessType::Get => {
-                    let get = if self.c.private_as_properties {
-                        helper!(class_private_field_loose_base)
-                    } else if kind.is_method() {
+                PrivateAccessType::Get | PrivateAccessType::GetWithReceiver => {
+                    let get = if kind.is_method() {
                         helper!(class_private_method_get)
                     } else {
                         helper!(class_private_field_get)
                     };
 
-                    match &*obj {
-                        Expr::This(this) => (
-                            if kind.is_method() && !self.c.private_as_properties {
-                                CallExpr {
-                                    span: DUMMY_SP,
-                                    callee: get,
-                                    args: vec![
-                                        obj.clone().as_arg(),
-                                        ident.as_arg(),
-                                        method_name.as_arg(),
-                                    ],
-                                    ..Default::default()
-                                }
-                                .into()
-                            } else {
-                                CallExpr {
-                                    span: DUMMY_SP,
-                                    callee: get,
-                                    args: vec![this.as_arg(), ident.as_arg()],
-                                    ..Default::default()
-                                }
-                                .into()
-                            },
-                            Some(Expr::This(*this)),
-                        ),
-                        _ => {
-                            let mut aliased = false;
-                            let var = obj_alias.unwrap_or_else(|| {
-                                let (var, a) = alias_if_required(&obj, "_ref");
-                                if a {
-                                    aliased = true;
-                                    self.vars.push(VarDeclarator {
-                                        span: DUMMY_SP,
-                                        name: var.clone().into(),
-                                        init: None,
-                                        definite: false,
-                                    });
-                                }
-                                var
-                            });
-
-                            let first_arg = if is_alias_initialized {
-                                var.clone().as_arg()
-                            } else if aliased {
-                                AssignExpr {
-                                    span: DUMMY_SP,
-                                    left: var.clone().into(),
-                                    op: op!("="),
-                                    right: obj.take(),
-                                }
-                                .as_arg()
-                            } else {
-                                var.clone().as_arg()
-                            };
-
-                            let args = if kind.is_method() {
-                                vec![first_arg, ident.as_arg(), method_name.as_arg()]
-                            } else {
-                                vec![first_arg, ident.as_arg()]
-                            };
-
-                            (
-                                CallExpr {
-                                    span: DUMMY_SP,
-                                    callee: get,
-                                    args,
-                                    ..Default::default()
-                                }
-                                .into(),
-                                Some(var.into()),
-                            )
+                    let (obj, receiver) = if access_type == PrivateAccessType::GetWithReceiver {
+                        let (obj, receiver) = self.memoize_call_receiver(obj);
+                        (obj, Some(receiver))
+                    } else {
+                        let obj = match obj_alias {
+                            Some(alias) if !obj.is_this() => Box::new(alias.into()),
+                            _ => obj,
+                        };
+                        (obj, None)
+                    };
+                    let args = if kind.is_method() {
+                        vec![obj.as_arg(), ident.as_arg(), method_name.as_arg()]
+                    } else {
+                        vec![obj.as_arg(), ident.as_arg()]
+                    };
+                    (
+                        CallExpr {
+                            span: DUMMY_SP,
+                            callee: get,
+                            args,
+                            ..Default::default()
                         }
-                    }
+                        .into(),
+                        receiver,
+                    )
                 }
             }
         }
+    }
+
+    /// A call uses the object both to read the member and as its receiver.
+    fn memoize_call_receiver(&mut self, obj: Box<Expr>) -> (Box<Expr>, Expr) {
+        if let Expr::This(this) = &*obj {
+            let receiver = (*this).into();
+            return (obj, receiver);
+        }
+        let (receiver, needs_alias) = alias_if_required(&obj, "_ref");
+        let obj = if needs_alias {
+            self.vars.push(VarDeclarator {
+                span: DUMMY_SP,
+                name: receiver.clone().into(),
+                init: None,
+                definite: false,
+            });
+            Box::new(
+                AssignExpr {
+                    span: DUMMY_SP,
+                    left: receiver.clone().into(),
+                    op: op!("="),
+                    right: obj,
+                }
+                .into(),
+            )
+        } else {
+            obj
+        };
+        (obj, receiver.into())
     }
 }
 

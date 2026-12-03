@@ -1,0 +1,8 @@
+{
+    "env": {
+        "targets": {
+            "chrome": "75"
+        },
+        "include": ["transform-arrow-functions"]
+    }
+}
