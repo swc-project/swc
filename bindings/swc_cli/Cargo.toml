@@ -20,4 +20,4 @@ plugin  = ["swc_cli_impl/plugin"]
 [dependencies]
 anyhow       = { workspace = true, default-features = false }
 par-core     = { workspace = true, features = ["chili"], default-features = false }
-swc_cli_impl = { version = "85.0.0", path = "../../crates/swc_cli_impl", default-features = false }
+swc_cli_impl = { version = "85.0.1", path = "../../crates/swc_cli_impl", default-features = false }

@@ -27,4 +27,4 @@ swc_ecma_regexp_ast   = { version = "5.0.1", path = "../swc_ecma_regexp_ast" }
 swc_ecma_regexp_visit = { version = "1.0.0", path = "../swc_ecma_regexp_visit" }
 
 [dev-dependencies]
-swc_ecma_regexp = { version = "1.1.0", path = "../swc_ecma_regexp" }
+swc_ecma_regexp = { version = "1.1.1", path = "../swc_ecma_regexp" }
