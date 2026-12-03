@@ -1,6 +1,6 @@
 {
     "name": "@swc/html-linux-ppc64-gnu",
-    "version": "1.16.22",
+    "version": "1.16.23-nightly-20261203.1",
     "os": [
         "linux"
     ],

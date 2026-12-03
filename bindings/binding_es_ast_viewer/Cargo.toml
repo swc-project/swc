@@ -5,10 +5,10 @@ license    = { workspace = true }
 name       = "binding_es_ast_viewer"
 publish    = false
 repository = { workspace = true }
-version    = "1.16.22"
+version    = "1.16.23-nightly-20261203.1"
 
 [dependencies]
-anyhow = { workspace = true, default-features = false }
+anyhow       = { workspace = true, default-features = false }
 wasm-bindgen = { workspace = true, default-features = false }
 
 [dependencies.swc_core]
