@@ -35,3 +35,14 @@ console.log(A.hasM(a), A.hasM(b), A.hasM(o));
 console.log(A.hasG(a), A.hasG(b), A.hasG(o));
 console.log(A.hasS(A), A.hasS(B), A.hasS(a));
 console.log(A.hasSm(A), A.hasSm(B), A.hasSm(a));
+
+// A local binding named `Object` must not capture the generated check.
+class C {
+    #x = 1;
+
+    static has(Object, v) {
+        return #x in v;
+    }
+}
+
+console.log(C.has(null, new C()), C.has(null, {}));

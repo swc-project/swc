@@ -89,6 +89,9 @@ pub(super) struct BrandCheckHandler<'a> {
     /// becomes an own-property check instead of a `WeakMap` / `WeakSet`
     /// lookup.
     pub private_as_properties: bool,
+    /// Used to refer to the global `Object` even when a local binding named
+    /// `Object` is in scope.
+    pub unresolved_mark: Mark,
 }
 
 impl VisitMut for BrandCheckHandler<'_> {
@@ -148,11 +151,14 @@ impl VisitMut for BrandCheckHandler<'_> {
                     // hasOwnProperty.call(obj, _x)`.
                     *e = CallExpr {
                         span: *span,
-                        callee: quote_ident!("Object")
-                            .make_member(quote_ident!("prototype"))
-                            .make_member(quote_ident!("hasOwnProperty"))
-                            .make_member(quote_ident!("call"))
-                            .as_callee(),
+                        callee: quote_ident!(
+                            SyntaxContext::empty().apply_mark(self.unresolved_mark),
+                            "Object"
+                        )
+                        .make_member(quote_ident!("prototype"))
+                        .make_member(quote_ident!("hasOwnProperty"))
+                        .make_member(quote_ident!("call"))
+                        .as_callee(),
                         args: vec![right.take().as_arg(), weak_coll_ident.as_arg()],
                         ..Default::default()
                     }
