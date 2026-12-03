@@ -1,10 +1,10 @@
 [package]
-name = "swc_native_addon_pack"
-version = "0.1.0"
-edition = "2021"
+edition      = "2021"
+license      = "Apache-2.0"
+name         = "swc_native_addon_pack"
+publish      = false
 rust-version = "1.85"
-license = "Apache-2.0"
-publish = false
+version      = "0.1.0"
 
 [[bin]]
 name = "swc-native-addon-pack"
@@ -15,9 +15,12 @@ name = "swc-native-addon-verify"
 path = "src/verify.rs"
 
 [dependencies]
-swc_native_addon = { path = "../../crates/swc_native_addon" }
-tempfile = "=3.12.0"
-memchr = "=2.7.6"
-object = { version = "=0.36.7", default-features = false, features = ["read", "std"] }
+memchr = "=2.8.3"
+object = { version = "=0.36.7", default-features = false, features = [
+  "read",
+  "std",
+] }
 serde_json = "=1.0.140"
 sha2 = "=0.10.9"
+swc_native_addon = { path = "../../crates/swc_native_addon" }
+tempfile = "=3.27.0"

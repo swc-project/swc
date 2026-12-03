@@ -48,7 +48,8 @@ fn run_bump(workspace_dir: &Path, dry_run: bool) -> Result<()> {
     let changeset = changesets::ChangeSet::from_directory(&changeset_dir)
         .context("failed to load changeset")?;
 
-    if changeset.releases.is_empty() {
+    let releases: Vec<changesets::Release> = changeset.into();
+    if releases.is_empty() {
         eprintln!("No changeset found");
         return Ok(());
     }
@@ -62,7 +63,8 @@ fn run_bump(workspace_dir: &Path, dry_run: bool) -> Result<()> {
         new_versions: &mut new_versions,
     };
 
-    for (pkg_name, release) in changeset.releases {
+    for release in releases {
+        let pkg_name = &release.package_name;
         let is_breaking = worker
             .is_breaking(pkg_name.as_str(), release.change_type())
             .with_context(|| format!("failed to check if package {pkg_name} is breaking"))?;

@@ -137,7 +137,10 @@ fn move_to_data_dir(input_path: &Path) -> Result<PathBuf> {
     // acquire hash digest in the form of GenericArray,
     // which in this case is equivalent to [u8; 20]
     let result = hasher.finalize();
-    let hash_str = format!("{result:x}");
+    let hash_str = result
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>();
 
     create_dir_all(format!(".swc-reduce/{hash_str}")).context("failed to create `.data`")?;
 
