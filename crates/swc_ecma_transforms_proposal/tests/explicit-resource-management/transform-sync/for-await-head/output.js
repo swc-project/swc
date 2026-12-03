@@ -5,7 +5,7 @@ for await (const _ of y){
         hasError: false
     };
     try {
-        var x = _ts_add_disposable_resource(env, _, false);
+        const x = _ts_add_disposable_resource(env, _, false);
         {
             doSomethingWith(x);
         }

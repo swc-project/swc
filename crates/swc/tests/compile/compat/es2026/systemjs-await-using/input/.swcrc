@@ -1,0 +1,11 @@
+{
+    "jsc": {
+        "parser": {
+            "syntax": "ecmascript"
+        },
+        "target": "esnext"
+    },
+    "module": {
+        "type": "systemjs"
+    }
+}

@@ -2,21 +2,10 @@
 Object.defineProperty(exports, "__esModule", {
     value: !0
 });
-let _ts_add_disposable_resource = require("@swc/helpers/_/_ts_add_disposable_resource"), _ts_decorate = require("@swc/helpers/_/_ts_decorate"), _ts_dispose_resources = require("@swc/helpers/_/_ts_dispose_resources");
+let _ts_decorate = require("@swc/helpers/_/_ts_decorate");
 class C {
 }
 C = _ts_decorate._([
     dec
 ], C);
-let env = {
-    stack: [],
-    error: void 0,
-    hasError: !1
-};
-try {
-    _ts_add_disposable_resource._(env, null, !1);
-} catch (e) {
-    env.error = e, env.hasError = !0;
-} finally{
-    _ts_dispose_resources._(env);
-}
+using after = null;

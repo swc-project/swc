@@ -7,7 +7,7 @@ pub use crate::{
     bugfix::BugfixOptions, decorators::DecoratorOptions, es2015::Es2015Options,
     es2016::Es2016Options, es2017::Es2017Options, es2018::Es2018Options, es2019::Es2019Options,
     es2020::Es2020Options, es2021::Es2021Options, es2022::Es2022Options, es2026::Es2026Options,
-    jsx::JsxOptions, regexp::RegExpOptions, typescript::TypescriptOptions,
+    es2027::Es2027Options, jsx::JsxOptions, regexp::RegExpOptions, typescript::TypescriptOptions,
 };
 
 #[derive(Debug, Default)]
@@ -26,6 +26,7 @@ pub struct Options {
 #[derive(Debug, Default)]
 #[non_exhaustive]
 pub struct EnvOptions {
+    pub es2027: Es2027Options,
     pub es2026: Es2026Options,
     pub es2022: Es2022Options,
     pub es2021: Es2021Options,
@@ -45,7 +46,8 @@ impl EnvOptions {
     /// Returns true if any transform is enabled.
     pub fn is_enabled(&self) -> bool {
         #[allow(unused_mut)]
-        let mut enabled = self.es2026.is_enabled()
+        let mut enabled = self.es2027.is_enabled()
+            || self.es2026.is_enabled()
             || self.es2022.is_enabled()
             || self.es2021.is_enabled()
             || self.es2020.is_enabled()

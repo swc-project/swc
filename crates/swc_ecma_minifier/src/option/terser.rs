@@ -574,6 +574,14 @@ mod tests {
             EsVersion::from(TerserEcmaVersion::Num(2024)),
             EsVersion::Es2024
         );
+        assert_eq!(
+            EsVersion::from(TerserEcmaVersion::Num(2025)),
+            EsVersion::Es2025
+        );
+        assert_eq!(
+            EsVersion::from(TerserEcmaVersion::Num(2026)),
+            EsVersion::Es2026
+        );
     }
 
     #[test]
@@ -587,15 +595,23 @@ mod tests {
             EsVersion::Es2023
         );
         assert_eq!(
+            EsVersion::from(TerserEcmaVersion::Str(String::from("2025"))),
+            EsVersion::Es2025
+        );
+        assert_eq!(
+            EsVersion::from(TerserEcmaVersion::Str(String::from("es2026"))),
+            EsVersion::Es2026
+        );
+        assert_eq!(
             EsVersion::from(TerserEcmaVersion::Str(String::from("esnext"))),
             EsVersion::EsNext
         );
     }
 
     #[test]
-    #[should_panic(expected = "`2025` is not a valid ecmascript version")]
+    #[should_panic(expected = "`2027` is not a valid ecmascript version")]
     fn rejects_invalid_numeric_version() {
-        let _: EsVersion = TerserEcmaVersion::Num(2025).into();
+        let _: EsVersion = TerserEcmaVersion::Num(2027).into();
     }
 
     #[test]

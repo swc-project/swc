@@ -362,7 +362,7 @@ export interface TerserMangleOptions {
     reserved?: string[];
 }
 
-export interface TerserManglePropertiesOptions { }
+export interface TerserManglePropertiesOptions {}
 
 /**
  * Programmatic options.
@@ -727,8 +727,8 @@ export interface JscConfig {
          * If this option is set, `minify.format.asciiOnly` will be ignored.
          * @default 'utf8'
          */
-        charset?: 'utf8' | 'ascii';
-    }
+        charset?: "utf8" | "ascii";
+    };
 }
 
 export type JscTarget =
@@ -744,6 +744,8 @@ export type JscTarget =
     | "es2022"
     | "es2023"
     | "es2024"
+    | "es2025"
+    | "es2026"
     | "esnext";
 
 export type ParserConfig = TsParserConfig | EsParserConfig | FlowParserConfig;
@@ -878,7 +880,7 @@ export interface EsParserConfig {
      */
     autoAccessors?: boolean;
     /**
-     * Defaults to `false`
+     * @deprecated Always true in swc
      */
     explicitResourceManagement?: boolean;
 }
@@ -1116,27 +1118,27 @@ export interface ReactConfig {
      * Enable fast refresh feature for React app
      */
     refresh?:
-    | boolean
-    | {
-        /**
-         * Identifier for the `react-refresh` register function.
-         *
-         * Defaults to `$RefreshReg$`
-         */
-        refreshReg?: string;
-        /**
-         * Identifier for the `react-refresh` signature function.
-         *
-         * Defaults to `$RefreshSig$`
-         */
-        refreshSig?: string;
-        /**
-         * Flag to emit full signatures.
-         *
-         * Defaults to `false`
-         */
-        emitFullSignatures?: boolean;
-    };
+        | boolean
+        | {
+              /**
+               * Identifier for the `react-refresh` register function.
+               *
+               * Defaults to `$RefreshReg$`
+               */
+              refreshReg?: string;
+              /**
+               * Identifier for the `react-refresh` signature function.
+               *
+               * Defaults to `$RefreshSig$`
+               */
+              refreshSig?: string;
+              /**
+               * Flag to emit full signatures.
+               *
+               * Defaults to `false`
+               */
+              emitFullSignatures?: boolean;
+          };
 
     /**
      * Decides which runtime to use when transforming JSX.
@@ -1438,7 +1440,7 @@ export interface Output {
     extractedComments?: string[];
 }
 
-export interface MatchPattern { }
+export interface MatchPattern {}
 
 // -------------------------------
 // ---------- Ast nodes ----------
@@ -1670,7 +1672,7 @@ export type Expression =
     | OptionalChainingExpression
     | Invalid;
 
-interface ExpressionBase extends Node, HasSpan { }
+interface ExpressionBase extends Node, HasSpan {}
 
 export interface Identifier extends ExpressionBase {
     type: "Identifier";
@@ -1973,9 +1975,7 @@ export interface JSXSpreadChild extends Node, HasSpan {
 }
 
 export type JSXElementName =
-    | Identifier
-    | JSXMemberExpression
-    | JSXNamespacedName;
+    Identifier | JSXMemberExpression | JSXNamespacedName;
 
 export interface JSXOpeningElement extends Node, HasSpan {
     type: "JSXOpeningElement";
@@ -2008,10 +2008,7 @@ export interface JSXAttribute extends Node, HasSpan {
 export type JSXAttributeName = Identifier | JSXNamespacedName;
 
 export type JSXAttrValue =
-    | StringLiteral
-    | JSXExpressionContainer
-    | JSXElement
-    | JSXFragment;
+    StringLiteral | JSXExpressionContainer | JSXElement | JSXFragment;
 
 export interface JSXText extends Node, HasSpan {
     type: "JSXText";
@@ -2169,14 +2166,10 @@ export interface ExportDefaultDeclaration extends Node, HasSpan {
 }
 
 export type DefaultDecl =
-    | ClassExpression
-    | FunctionExpression
-    | TsInterfaceDeclaration;
+    ClassExpression | FunctionExpression | TsInterfaceDeclaration;
 
 export type ImportSpecifier =
-    | NamedImportSpecifier
-    | ImportDefaultSpecifier
-    | ImportNamespaceSpecifier;
+    NamedImportSpecifier | ImportDefaultSpecifier | ImportNamespaceSpecifier;
 
 /**
  * e.g. `import foo from 'mod.js'`
@@ -2214,9 +2207,7 @@ export interface NamedImportSpecifier extends Node, HasSpan {
 export type ModuleExportName = Identifier | StringLiteral;
 
 export type ExportSpecifier =
-    | ExportNamespaceSpecifier
-    | ExportDefaultSpecifier
-    | NamedExportSpecifier;
+    ExportNamespaceSpecifier | ExportDefaultSpecifier | NamedExportSpecifier;
 
 /**
  * `export * as foo from 'src';`
@@ -2315,13 +2306,7 @@ export type AssignmentOperator =
 export type UpdateOperator = "++" | "--";
 
 export type UnaryOperator =
-    | "-"
-    | "+"
-    | "!"
-    | "~"
-    | "typeof"
-    | "void"
-    | "delete";
+    "-" | "+" | "!" | "~" | "typeof" | "void" | "delete";
 
 export type Pattern =
     | BindingIdentifier
@@ -2370,9 +2355,7 @@ export interface RestElement extends PatternBase {
 }
 
 export type ObjectPatternProperty =
-    | KeyValuePatternProperty
-    | AssignmentPatternProperty
-    | RestElement;
+    KeyValuePatternProperty | AssignmentPatternProperty | RestElement;
 
 /**
  * `{key: value}`
@@ -2658,8 +2641,7 @@ export interface TsParameterProperty extends Node, HasSpan, HasDecorator {
 }
 
 export type TsParameterPropertyParameter =
-    | BindingIdentifier
-    | AssignmentPattern;
+    BindingIdentifier | AssignmentPattern;
 
 export interface TsQualifiedName extends Node {
     type: "TsQualifiedName";
@@ -2808,10 +2790,7 @@ export interface TsThisParameter extends Node, HasSpan {
 }
 
 export type TsFnParameter =
-    | BindingIdentifier
-    | ArrayPattern
-    | RestElement
-    | ObjectPattern;
+    BindingIdentifier | ArrayPattern | RestElement | ObjectPattern;
 
 export interface TsFunctionType extends Node, HasSpan {
     type: "TsFunctionType";

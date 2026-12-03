@@ -101,7 +101,10 @@ where
         t.lookbehind_assertion = false;
     }
 
-    // Proposals
+    // ES2027
+    if !caniuse(Feature::ExplicitResourceManagement) {
+        options.env.es2027.explicit_resource_management = true;
+    }
 
     // ES2022
     // static block needs to be placed before class property
@@ -819,9 +822,14 @@ impl Caniuse for EsVersion {
         }
 
         match feature {
-            // ES2025. No `EsVersion` other than `EsNext` (handled above)
-            // includes them.
-            Feature::DuplicateNamedCapturingGroupsRegex | Feature::RegexpModifiers => false,
+            // ES2027. No `EsVersion` other than `EsNext` (handled above)
+            // includes it.
+            Feature::ExplicitResourceManagement => false,
+
+            // ES2025
+            Feature::DuplicateNamedCapturingGroupsRegex | Feature::RegexpModifiers => {
+                *self >= EsVersion::Es2025
+            }
 
             // ES2024
             Feature::UnicodeSetsRegex => *self >= EsVersion::Es2024,

@@ -364,6 +364,8 @@ pub enum EsVersion {
     Es2022,
     Es2023,
     Es2024,
+    Es2025,
+    Es2026,
     EsNext,
 }
 
@@ -389,6 +391,8 @@ impl<'de> Deserialize<'de> for EsVersion {
             "es2022" => Ok(EsVersion::Es2022),
             "es2023" => Ok(EsVersion::Es2023),
             "es2024" => Ok(EsVersion::Es2024),
+            "es2025" => Ok(EsVersion::Es2025),
+            "es2026" => Ok(EsVersion::Es2026),
             "esnext" => Ok(EsVersion::EsNext),
             _ => Err(D::Error::custom(format!("Unknown ES version: {s}"))),
         }
