@@ -20,8 +20,6 @@ pub struct JsWriter<'a, W: Write> {
     line_pos: usize,
     new_line: &'a str,
     srcmap: Option<&'a mut Vec<(BytePos, LineCol)>>,
-    last_srcmap_loc: Option<(u32, u32)>,
-    srcmap_done_for_loc: Vec<BytePos>,
     /// Used to avoid including whitespaces created by indention.
     pending_srcmap: Option<BytePos>,
     wr: W,
@@ -57,8 +55,6 @@ impl<'a, W: Write> JsWriter<'a, W> {
             srcmap,
             wr,
             pending_srcmap: Default::default(),
-            last_srcmap_loc: Default::default(),
-            srcmap_done_for_loc: Vec::with_capacity(4),
             scopes,
             scope_stack: Default::default(),
         }
@@ -178,29 +174,25 @@ impl<'a, W: Write> JsWriter<'a, W> {
         }
 
         if let Some(ref mut srcmap) = self.srcmap {
-            let loc = (self.line_count as u32, self.line_pos as u32);
+            let loc = LineCol {
+                line: self.line_count as u32,
+                col: self.line_pos as u32,
+            };
 
             // Generated coordinates are monotonic, so a (byte_pos, line, col)
-            // key can only repeat while we are still at the same generated
-            // location. Deduping per-location avoids hash-set overhead in the
-            // main source-map emission hot path.
-            if self.last_srcmap_loc != Some(loc) {
-                self.last_srcmap_loc = Some(loc);
-                self.srcmap_done_for_loc.clear();
-            }
-
-            if self.srcmap_done_for_loc.contains(&byte_pos) {
+            // entry can only repeat within the trailing run at the same
+            // generated location. Scanning the tail avoids hash-set overhead
+            // and extra heap allocations in the source-map hot path.
+            if srcmap
+                .iter()
+                .rev()
+                .take_while(|(_, prev_loc)| *prev_loc == loc)
+                .any(|(prev_pos, _)| *prev_pos == byte_pos)
+            {
                 return;
             }
 
-            self.srcmap_done_for_loc.push(byte_pos);
-            srcmap.push((
-                byte_pos,
-                LineCol {
-                    line: loc.0,
-                    col: loc.1,
-                },
-            ));
+            srcmap.push((byte_pos, loc));
         }
     }
 
