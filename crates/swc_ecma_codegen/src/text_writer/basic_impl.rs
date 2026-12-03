@@ -1,8 +1,6 @@
 use std::io::Write;
 
 use memchr::memchr2;
-use rustc_hash::FxBuildHasher;
-use swc_allocator::api::global::HashSet;
 use swc_common::{sync::Lrc, BytePos, LineCol, SourceMap, Span};
 
 use super::{BindingStorage, Result, ScopeBindingRecord, ScopeRecord, WriteJs};
@@ -16,12 +14,12 @@ use super::{BindingStorage, Result, ScopeBindingRecord, ScopeRecord, WriteJs};
 pub struct JsWriter<'a, W: Write> {
     indent: usize,
     indent_str: &'static str,
+    indent_cache: String,
     line_start: bool,
     line_count: usize,
     line_pos: usize,
     new_line: &'a str,
     srcmap: Option<&'a mut Vec<(BytePos, LineCol)>>,
-    srcmap_done: HashSet<(BytePos, u32, u32), FxBuildHasher>,
     /// Used to avoid including whitespaces created by indention.
     pending_srcmap: Option<BytePos>,
     wr: W,
@@ -49,6 +47,7 @@ impl<'a, W: Write> JsWriter<'a, W> {
         JsWriter {
             indent: Default::default(),
             indent_str: "    ",
+            indent_cache: String::new(),
             line_start: true,
             line_count: 0,
             line_pos: Default::default(),
@@ -56,7 +55,6 @@ impl<'a, W: Write> JsWriter<'a, W> {
             srcmap,
             wr,
             pending_srcmap: Default::default(),
-            srcmap_done: Default::default(),
             scopes,
             scope_stack: Default::default(),
         }
@@ -72,15 +70,19 @@ impl<'a, W: Write> JsWriter<'a, W> {
     /// Sets the indentation string. Defaults to four spaces.
     pub fn set_indent_str(&mut self, indent_str: &'static str) {
         self.indent_str = indent_str;
+        self.indent_cache.clear();
+        for _ in 0..self.indent {
+            self.indent_cache.push_str(self.indent_str);
+        }
     }
 
     #[inline]
     fn write_indent_string(&mut self) -> Result {
-        for _ in 0..self.indent {
-            self.raw_write(self.indent_str)?;
+        if !self.indent_cache.is_empty() {
+            self.wr.write_all(self.indent_cache.as_bytes())?;
         }
         if self.srcmap.is_some() {
-            self.line_pos += self.indent_str.len() * self.indent;
+            self.line_pos += self.indent_cache.len();
         }
 
         Ok(())
@@ -105,15 +107,17 @@ impl<'a, W: Write> JsWriter<'a, W> {
                 }
             }
 
-            if let Some(span) = span {
-                self.srcmap(span.lo());
-            }
-
-            self.raw_write(data)?;
-            self.update_pos(data);
-
-            if let Some(span) = span {
-                self.srcmap(span.hi());
+            match span {
+                Some(span) => {
+                    self.srcmap(span.lo());
+                    self.raw_write(data)?;
+                    self.update_pos(data);
+                    self.srcmap(span.hi());
+                }
+                None => {
+                    self.raw_write(data)?;
+                    self.update_pos(data);
+                }
             }
         }
 
@@ -170,15 +174,25 @@ impl<'a, W: Write> JsWriter<'a, W> {
         }
 
         if let Some(ref mut srcmap) = self.srcmap {
-            let key = (byte_pos, self.line_count as _, self.line_pos as _);
-            if self.srcmap_done.insert(key) {
-                let loc = LineCol {
-                    line: key.1,
-                    col: key.2,
-                };
+            let loc = LineCol {
+                line: self.line_count as u32,
+                col: self.line_pos as u32,
+            };
 
-                srcmap.push((byte_pos, loc));
+            // Generated coordinates are monotonic, so a (byte_pos, line, col)
+            // entry can only repeat within the trailing run at the same
+            // generated location. Scanning the tail avoids hash-set overhead
+            // and extra heap allocations in the source-map hot path.
+            if srcmap
+                .iter()
+                .rev()
+                .take_while(|(_, prev_loc)| *prev_loc == loc)
+                .any(|(prev_pos, _)| *prev_pos == byte_pos)
+            {
+                return;
             }
+
+            srcmap.push((byte_pos, loc));
         }
     }
 
@@ -195,12 +209,15 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
     #[inline]
     fn increase_indent(&mut self) -> Result {
         self.indent += 1;
+        self.indent_cache.push_str(self.indent_str);
         Ok(())
     }
 
     #[inline]
     fn decrease_indent(&mut self) -> Result {
         self.indent -= 1;
+        let new_len = self.indent_cache.len() - self.indent_str.len();
+        self.indent_cache.truncate(new_len);
         Ok(())
     }
 
