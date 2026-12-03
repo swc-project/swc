@@ -81,8 +81,17 @@ impl PrivateKind {
     }
 }
 
+/// Lowers private brand checks (`#x in obj`).
 pub(super) struct BrandCheckHandler<'a> {
     pub private: &'a PrivateRecord,
+    /// When `true`, private members are stored as own properties keyed by
+    /// the value of `_x` (`privateFieldsAsProperties`), so the brand check
+    /// becomes an own-property check instead of a `WeakMap` / `WeakSet`
+    /// lookup.
+    pub private_as_properties: bool,
+    /// Used to refer to the global `Object` even when a local binding named
+    /// `Object` is in scope.
+    pub unresolved_mark: Mark,
 }
 
 impl VisitMut for BrandCheckHandler<'_> {
@@ -135,6 +144,27 @@ impl VisitMut for BrandCheckHandler<'_> {
                     n.span,
                     SyntaxContext::empty().apply_mark(mark),
                 );
+
+                if self.private_as_properties {
+                    // `_x` is a property key here, so check for an own
+                    // property: `Object.prototype.
+                    // hasOwnProperty.call(obj, _x)`.
+                    *e = CallExpr {
+                        span: *span,
+                        callee: quote_ident!(
+                            SyntaxContext::empty().apply_mark(self.unresolved_mark),
+                            "Object"
+                        )
+                        .make_member(quote_ident!("prototype"))
+                        .make_member(quote_ident!("hasOwnProperty"))
+                        .make_member(quote_ident!("call"))
+                        .as_callee(),
+                        args: vec![right.take().as_arg(), weak_coll_ident.as_arg()],
+                        ..Default::default()
+                    }
+                    .into();
+                    return;
+                }
 
                 *e = CallExpr {
                     span: *span,

@@ -14,6 +14,16 @@ use swc_ecma_transforms_testing::{parse_options, test_fixture};
 #[serde(deny_unknown_fields)]
 struct TestOptions {
     plugins: Vec<PluginConfig>,
+    #[serde(default)]
+    assumptions: TestAssumptions,
+}
+
+/// Babel assumptions that the fixtures can set in `options.json`.
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+struct TestAssumptions {
+    #[serde(default)]
+    private_fields_as_properties: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -62,7 +72,8 @@ fn fixture(input: PathBuf) {
                                         set_public_fields: loose,
                                         constant_super: loose,
                                         no_document_all: loose,
-                                        private_as_properties: loose,
+                                        private_as_properties: loose
+                                            || options.assumptions.private_fields_as_properties,
                                         pure_getter: loose,
                                     },
                                     unresolved_mark,
@@ -81,7 +92,8 @@ fn fixture(input: PathBuf) {
                                         set_public_fields: loose,
                                         constant_super: loose,
                                         no_document_all: loose,
-                                        private_as_properties: loose,
+                                        private_as_properties: loose
+                                            || options.assumptions.private_fields_as_properties,
                                         pure_getter: loose,
                                     },
                                     unresolved_mark,

@@ -545,6 +545,8 @@ impl ClassProperties {
         if should_visit_private {
             class.body.visit_mut_with(&mut BrandCheckHandler {
                 private: &self.private,
+                private_as_properties: self.c.private_as_properties,
+                unresolved_mark: self.unresolved_mark,
             });
         }
 
