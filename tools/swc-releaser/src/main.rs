@@ -331,7 +331,7 @@ fn get_data() -> Result<(VersionMap, InternedGraph)> {
         .workspace_packages()
         .into_iter()
         .filter(|p| p.publish != Some(vec![]))
-        .map(|p| p.name.to_string())
+        .map(|p| p.name.clone())
         .collect::<Vec<_>>();
     let mut graph = InternedGraph::default();
     let mut versions = VersionMap::new();
@@ -341,7 +341,7 @@ fn get_data() -> Result<(VersionMap, InternedGraph)> {
             continue;
         }
 
-        versions.insert(pkg.name.to_string(), pkg.version.clone());
+        versions.insert(pkg.name.clone(), pkg.version.clone());
     }
 
     for pkg in md.workspace_packages() {
@@ -351,7 +351,7 @@ fn get_data() -> Result<(VersionMap, InternedGraph)> {
             }
 
             if workspace_packages.contains(&dep.name) {
-                let from = graph.add_node(pkg.name.to_string());
+                let from = graph.add_node(pkg.name.clone());
                 let to = graph.add_node(dep.name.clone());
 
                 if from == to {
