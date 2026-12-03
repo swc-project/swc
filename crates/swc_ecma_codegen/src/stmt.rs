@@ -624,6 +624,7 @@ impl MacroNode for VarDeclOrExpr {
         match self {
             VarDeclOrExpr::Expr(node) => emit!(node),
             VarDeclOrExpr::VarDecl(node) => emit!(node),
+            VarDeclOrExpr::UsingDecl(node) => emit!(node),
             #[cfg(swc_ast_unknown)]
             _ => return Err(unknown_error()),
         }

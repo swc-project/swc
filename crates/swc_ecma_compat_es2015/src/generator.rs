@@ -1750,6 +1750,9 @@ impl Generator {
                     VarDeclOrExpr::VarDecl(init) => {
                         self.transform_and_emit_var_decl_list(init);
                     }
+                    VarDeclOrExpr::UsingDecl(..) => {
+                        unreachable!("using declaration must be removed by previous pass")
+                    }
                     VarDeclOrExpr::Expr(mut init) => {
                         init.visit_mut_with(self);
                         self.emit_stmt(
