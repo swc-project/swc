@@ -1,4 +1,281 @@
 # Changelog
+## [unreleased]
+
+### Bug Fixes
+
+
+
+- **(build)** Preserve POSIX PATH when applying Rust fixes ([#12796](https://github.com/swc-project/swc/issues/12796)) ([44f74e6](https://github.com/swc-project/swc/commit/44f74e6cf23e26f618e66f3602214d002b71c431))
+
+
+- **(cli)** Emit `.d.mts` and `.d.cts` declarations for `.mjs` and `.cjs` outputs ([#12729](https://github.com/swc-project/swc/issues/12729)) ([5603485](https://github.com/swc-project/swc/commit/5603485e70afd66a673e34c795be5f3416c36e4a))
+
+
+- **(deps)** Update npm ([#12458](https://github.com/swc-project/swc/issues/12458)) ([49c4bb2](https://github.com/swc-project/swc/commit/49c4bb202b43fb64db4caba8924994c2575fef95))
+
+
+- **(deps)** Update cargo ([#12562](https://github.com/swc-project/swc/issues/12562)) ([06009b6](https://github.com/swc-project/swc/commit/06009b682294fe595dc9bca7d5dea10a8b12207e))
+
+
+- **(deps)** Update cargo (minor) ([#12465](https://github.com/swc-project/swc/issues/12465)) ([ebf0b29](https://github.com/swc-project/swc/commit/ebf0b29faaa37a76ae9fc83d0609546299ff83f9))
+
+
+- **(es)** Keep the call on a `new` expression without arguments ([#12812](https://github.com/swc-project/swc/issues/12812)) ([9123ee4](https://github.com/swc-project/swc/commit/9123ee4d9b7f433e6c71c10a0552f5495f4379ca))
+
+
+- **(es/base)** Hoist lexical vars in For_Stmt init ([#12841](https://github.com/swc-project/swc/issues/12841)) ([5eca8ae](https://github.com/swc-project/swc/commit/5eca8ae195c8f0fef3c40e3d92aaa381b3f3a620))
+
+
+- **(es/bundler)** Look up the legacy cache key for carets in tests ([#12852](https://github.com/swc-project/swc/issues/12852)) ([c9f66f6](https://github.com/swc-project/swc/commit/c9f66f6f02d6c807c029c1ea8d053639a1477b08))
+
+
+- **(es/codegen)** Map synthesized `)` and `}` to the span end ([#12776](https://github.com/swc-project/swc/issues/12776)) ([3036794](https://github.com/swc-project/swc/commit/30367941c0ea464cb9dcb3a630c5e24c358e8110))
+
+
+- **(es/codegen)** Use `Lrc` in `JsWriter` unit tests ([#12792](https://github.com/swc-project/swc/issues/12792)) ([70f5f64](https://github.com/swc-project/swc/commit/70f5f6483f7f544dd4f375b4493dbd157aecaee4))
+
+
+- **(es/compat)** Write back loop variables assigned inside closures ([#12731](https://github.com/swc-project/swc/issues/12731)) ([0bd2b2e](https://github.com/swc-project/swc/commit/0bd2b2e94a020234753ff262c7f283169cc0dc1a))
+
+
+- **(es/compat)** Preserve scope of optional chaining temporaries ([#12857](https://github.com/swc-project/swc/issues/12857)) ([b0a2219](https://github.com/swc-project/swc/commit/b0a2219f69cb6d5b0f10749682a534c9e7da90ef))
+
+
+- **(es/error-reporters)** Do not abort on a label past column 65536 ([#12831](https://github.com/swc-project/swc/issues/12831)) ([fff386d](https://github.com/swc-project/swc/commit/fff386d639b5d83d356c355eb1de050faa9b1d62))
+
+
+- **(es/hygiene)** Keep own names of function and class expressions ([#12784](https://github.com/swc-project/swc/issues/12784)) ([eff20d0](https://github.com/swc-project/swc/commit/eff20d077e31605e773924abf1f4da3965308d7f))
+
+
+- **(es/minifer)** Consider `in` and `instanceof` to be effectful ([#12829](https://github.com/swc-project/swc/issues/12829)) ([bb9233a](https://github.com/swc-project/swc/commit/bb9233afad43a635afdfd7b86a9919029ca9afc6))
+
+
+- **(es/minifier)** Preserve `this` and inferred names in sequence expressions ([#12693](https://github.com/swc-project/swc/issues/12693)) ([21ee2a3](https://github.com/swc-project/swc/commit/21ee2a362eeb705fe85600af462071986b74871d))
+
+
+- **(es/minifier)** Drop unused callbacks passed to empty functions ([#12684](https://github.com/swc-project/swc/issues/12684)) ([a696b54](https://github.com/swc-project/swc/commit/a696b54e968291dfa15620880b1621058358a15e))
+
+
+- **(es/minifier)** Preserve live import snapshots ([#12734](https://github.com/swc-project/swc/issues/12734)) ([ae66922](https://github.com/swc-project/swc/commit/ae66922a9d6eb5d53edce299c64fdfb664ec1e5f))
+
+
+- **(es/minifier)** Preserve class self-references with keep_classnames ([#12768](https://github.com/swc-project/swc/issues/12768)) ([1bc54da](https://github.com/swc-project/swc/commit/1bc54da8fa8c83b4d2e6999f3561dea1a7f8576e))
+
+
+- **(es/minifier)** Keep IIFE in a loop when a nested statement declares a `var` ([#12779](https://github.com/swc-project/swc/issues/12779)) ([51b551a](https://github.com/swc-project/swc/commit/51b551aab52a7e945fdb07841aa110d5c3962545))
+
+
+- **(es/minifier)** Keep IIFEs that declare preserved names ([#12781](https://github.com/swc-project/swc/issues/12781)) ([f499751](https://github.com/swc-project/swc/commit/f4997513a58e0a65061c0bbdac60a89485e5a33b))
+
+
+- **(es/minifier)** Reserve kept class names when mangling ([#12782](https://github.com/swc-project/swc/issues/12782)) ([58a29e1](https://github.com/swc-project/swc/commit/58a29e1ef664306501843ad34d7d81d29d766348))
+
+
+- **(es/minifier)** Preserve unresolved shorthand property reads ([#12774](https://github.com/swc-project/swc/issues/12774)) ([3b21d58](https://github.com/swc-project/swc/commit/3b21d58dcc87f9dda7225234f98950fef2f7277f))
+
+
+- **(es/minifier)** Use `IS_FN_LOCAL` to detect captured IIFE params in loops ([#12793](https://github.com/swc-project/swc/issues/12793)) ([518ef6d](https://github.com/swc-project/swc/commit/518ef6dda38136f2e1f28df4660df25095d95c3b))
+
+
+- **(es/minifier)** Preserve object spread in seq ([#12733](https://github.com/swc-project/swc/issues/12733)) ([f9a5c46](https://github.com/swc-project/swc/commit/f9a5c465ebbe06e49a7a9faa9c8f00f311c5cc34))
+
+
+- **(es/minifier)** Drop unused classes that mutate their own properties ([#12800](https://github.com/swc-project/swc/issues/12800)) ([52efb5c](https://github.com/swc-project/swc/commit/52efb5cb2c50c8348a7dc54ed42aeb35c675009a))
+
+
+- **(es/minifier)** Preserve more `instanceof` ([#12846](https://github.com/swc-project/swc/issues/12846)) ([8a06e89](https://github.com/swc-project/swc/commit/8a06e899c595e948a0bcf52e1d8c8501b34a26bc))
+
+
+- **(es/minifier)** Pass `is_arrow` explicitly ([#12861](https://github.com/swc-project/swc/issues/12861)) ([ab75f29](https://github.com/swc-project/swc/commit/ab75f29d47a38b9ad62ec26a2ef512efec5bad13))
+
+
+- **(es/module)** Map CommonJS `require` callee to the import specifier ([#12730](https://github.com/swc-project/swc/issues/12730)) ([a5afa66](https://github.com/swc-project/swc/commit/a5afa6640724054f9276dc4dc6d3d9576df20da0))
+
+
+- **(es/module)** Resolve `jsc.paths` fallback targets against `baseUrl` ([#12726](https://github.com/swc-project/swc/issues/12726)) ([22ad2dd](https://github.com/swc-project/swc/commit/22ad2dd1b4ba6dcf5c45c90176bd0642d7f12a66))
+
+
+- **(es/parser)** Allow private brand checks in Flow mode ([#12752](https://github.com/swc-project/swc/issues/12752)) ([f7843e7](https://github.com/swc-project/swc/commit/f7843e7a1ad1defc893b1f745f3ef1ada3300fdf))
+
+
+- **(es/parser)** Export `TokenFlags` from `unstable` ([#12751](https://github.com/swc-project/swc/issues/12751)) ([7561d56](https://github.com/swc-project/swc/commit/7561d56c5e1d97859591fe5c127dbe35c7e4509c))
+
+
+- **(es/parser)** Allow top-level `for await` in Flow modules ([#12750](https://github.com/swc-project/swc/issues/12750)) ([6f4454d](https://github.com/swc-project/swc/commit/6f4454dd2a7d3cdb5c955779cfbc58b3d41f75a0))
+
+
+- **(es/parser)** Parse private brand checks after `yield` ([#12754](https://github.com/swc-project/swc/issues/12754)) ([573388e](https://github.com/swc-project/swc/commit/573388e682250fa5ac449ce76f8fc04db2eae1da))
+
+
+- **(es/parser)** Fix Flow nullable postfix precedence and inline interface heritage ([#12758](https://github.com/swc-project/swc/issues/12758)) ([6d32ea3](https://github.com/swc-project/swc/commit/6d32ea3191d0b3a79ab2e6384493d2069dbdbc7b))
+
+
+- **(es/parser)** Parse Flow mapped members in any position and validate setter arity ([#12763](https://github.com/swc-project/swc/issues/12763)) ([3599256](https://github.com/swc-project/swc/commit/359925622d5bbda28b7dd90f3416880c3e78efb9))
+
+
+- **(es/parser)** Keep identifier-led Flow anonymous signature param types ([#12761](https://github.com/swc-project/swc/issues/12761)) ([1cb882a](https://github.com/swc-project/swc/commit/1cb882a1e8f6b623f5eaa05c8a87d5ca893f9a34))
+
+
+- **(es/parser)** Propagate JSX child parse errors ([#12757](https://github.com/swc-project/swc/issues/12757)) ([39557a2](https://github.com/swc-project/swc/commit/39557a2fb24e873d0812ec280a76c169ad040c14))
+
+
+- **(es/parser)** Avoid exponential speculative parsing ([#12737](https://github.com/swc-project/swc/issues/12737)) ([ae51bea](https://github.com/swc-project/swc/commit/ae51beaf305e42aab03ab46cf8a248956338d18f))
+
+
+- **(es/parser)** Make `size_of_error` test pass on 32-bit targets ([#12814](https://github.com/swc-project/swc/issues/12814)) ([efe4714](https://github.com/swc-project/swc/commit/efe4714566ce0623f97676bf70e1914f1fb19ced))
+
+
+- **(es/parser)** Intern literal raw text in the lexer atom store ([#12840](https://github.com/swc-project/swc/issues/12840)) ([36249d6](https://github.com/swc-project/swc/commit/36249d6f58cfa854329f18b4ff463e6e536eb9cf))
+
+
+- **(es/parser)** Parse JSX elements and fragments as primary expressions ([#12856](https://github.com/swc-project/swc/issues/12856)) ([ae73135](https://github.com/swc-project/swc/commit/ae7313597ba90fc9ce936ce129aa0ef8a9bbbea7))
+
+
+- **(es/preset-env)** Lower duplicate named capturing groups ([#12728](https://github.com/swc-project/swc/issues/12728)) ([981f642](https://github.com/swc-project/swc/commit/981f642ae21ed40e41d82e610cb1b4c64403898b))
+
+
+- **(es/preset-env)** Lower the regexp `v` flag and modifiers ([#12811](https://github.com/swc-project/swc/issues/12811)) ([769d496](https://github.com/swc-project/swc/commit/769d496f2f91ac93b9e99120d3ef710462fb2af4))
+
+
+- **(es/preset-env)** Lower object rest when destructuring is lowered ([#12836](https://github.com/swc-project/swc/issues/12836)) ([2a60ae2](https://github.com/swc-project/swc/commit/2a60ae29725803db6eaf1b5514553daa6ece3409))
+
+
+- **(es/proposal)** Initialize exports after top-level `using` before disposal ([#12837](https://github.com/swc-project/swc/issues/12837)) ([2c6c0ed](https://github.com/swc-project/swc/commit/2c6c0ed19cccc8163ed82129ed91d14fdabc0171))
+
+
+- **(es/react-compiler)** Use the forked React Compiler crates to emit source maps for compiled functions ([#12817](https://github.com/swc-project/swc/issues/12817)) ([4d97e09](https://github.com/swc-project/swc/commit/4d97e092511b399c1d8ce3b9e6a17e5ca267a85e))
+  - **BREAKING**: Use the forked React Compiler crates to emit source maps for compiled functions ([#12817](https://github.com/swc-project/swc/issues/12817))
+
+
+- **(es/react-compiler)** Keep JSX text character references as written ([#12820](https://github.com/swc-project/swc/issues/12820)) ([f957c42](https://github.com/swc-project/swc/commit/f957c42424d4375fab4c42fe53c7e953ec7ee7e2))
+
+
+- **(es/typescript)** Enable `isolated-dts` for CLI and bindings ([#12727](https://github.com/swc-project/swc/issues/12727)) ([6982cfc](https://github.com/swc-project/swc/commit/6982cfcd86da8b6b7a15c443f2f91d9aa66d3287))
+
+
+- **(es/utils)** Consider some string method to be effectful due to Regex ([#12854](https://github.com/swc-project/swc/issues/12854)) ([432dda1](https://github.com/swc-project/swc/commit/432dda111050c658e6b2cade25aee6ce8e8b9a0d))
+
+
+- **(hstr)** Do not abort when the global store is used during thread teardown ([#12847](https://github.com/swc-project/swc/issues/12847)) ([fe2a2ad](https://github.com/swc-project/swc/commit/fe2a2ad1bacdfd9a36d8713a7ce46de491e52894))
+
+### Documentation
+
+
+
+- **(es/minifier)** Document that Terser fixture inputs are read-only ([#12830](https://github.com/swc-project/swc/issues/12830)) ([a95b896](https://github.com/swc-project/swc/commit/a95b89673abe1fa757b9f6366897b2fd501b6efd))
+
+
+- Route bulk AI-found issues to swc-ai-issues ([#12716](https://github.com/swc-project/swc/issues/12716)) ([181e615](https://github.com/swc-project/swc/commit/181e61575b1ebd3cec7a98f24b822aa45d31149a))
+
+
+- Require Priority and Effort fields for swc-ai-issues issues ([#12769](https://github.com/swc-project/swc/issues/12769)) ([73205c4](https://github.com/swc-project/swc/commit/73205c4af52c204db6ec49438a9d8cbe001087b4))
+
+
+- Remove stale `bindings/Cargo.toml` references from patch-project script ([#12777](https://github.com/swc-project/swc/issues/12777)) ([0e837e4](https://github.com/swc-project/swc/commit/0e837e4d08362d2a0b2682497897a238a31b30d2))
+
+
+- Document where to file encountered and found bugs ([#12778](https://github.com/swc-project/swc/issues/12778)) ([73ae06b](https://github.com/swc-project/swc/commit/73ae06b10cdb9e693995e4c358fe5e405ac05b8a))
+
+
+- Require one logical change per pull request ([#12804](https://github.com/swc-project/swc/issues/12804)) ([ff39440](https://github.com/swc-project/swc/commit/ff3944085af7e8a773bfb7c2e532cea8bdbc2114))
+
+
+- Require tests, especially execution tests, for correctness ([#12827](https://github.com/swc-project/swc/issues/12827)) ([0514306](https://github.com/swc-project/swc/commit/0514306ce60d5316281f5e442ff7a03818109722))
+
+
+- Require reading crate-level AGENTS.md files ([#12838](https://github.com/swc-project/swc/issues/12838)) ([b61e685](https://github.com/swc-project/swc/commit/b61e68506b745819fce69289e8e33c2885fc0e80))
+
+### Features
+
+
+
+- **(es/minifier)** Remove more trailing returns with values known to be undefined ([#12723](https://github.com/swc-project/swc/issues/12723)) ([9f4e228](https://github.com/swc-project/swc/commit/9f4e228c4df86803f867e73793d3a26bd5f78c73))
+
+
+- **(es/minifier)** Drop unused optional param ([#12816](https://github.com/swc-project/swc/issues/12816)) ([53751d0](https://github.com/swc-project/swc/commit/53751d0140f3f53663eb5fb701066b2ef39a79cf))
+
+
+- **(es/minifier)** Reduce constructor param ([#12855](https://github.com/swc-project/swc/issues/12855)) ([3385364](https://github.com/swc-project/swc/commit/3385364c51c1364f55042a267f3278951ff1fa8c))
+
+
+- **(es/react-compiler)** Expose `validateExhaustiveMemoizationDependencies` and `validateHooksUsage` ([#12808](https://github.com/swc-project/swc/issues/12808)) ([9f77a01](https://github.com/swc-project/swc/commit/9f77a01bea4e3868307387421080cfeccfaa0f64))
+  - **BREAKING**: Expose `validateExhaustiveMemoizationDependencies` and `validateHooksUsage` ([#12808](https://github.com/swc-project/swc/issues/12808))
+
+
+- **(hstr)** Export `drop_global_atom_store` ([#12845](https://github.com/swc-project/swc/issues/12845)) ([1ad4873](https://github.com/swc-project/swc/commit/1ad4873db5e93bc4942e36f22a2d694f49919b3b))
+
+### Miscellaneous Tasks
+
+
+
+- **(deps)** Fix cargo-deny advisory failures ([#12806](https://github.com/swc-project/swc/issues/12806)) ([f18abb7](https://github.com/swc-project/swc/commit/f18abb7642d9254f85cb48784bee43eaf6ca98e8))
+
+
+- **(deps)** Update rust to nightly-2026-10-08 ([#12470](https://github.com/swc-project/swc/issues/12470)) ([5b7f7a9](https://github.com/swc-project/swc/commit/5b7f7a9fd2cbf1216522404da7905a16f6ccd297))
+
+
+- **(deps)** Fix cargo-deny advisory failures on main ([#12834](https://github.com/swc-project/swc/issues/12834)) ([7209ab2](https://github.com/swc-project/swc/commit/7209ab2e36808a912bab84ccc6dd0caeb0c06224))
+
+
+- **(deps)** Update dependency @ast-grep/napi to v0.51.3 ([#12858](https://github.com/swc-project/swc/issues/12858)) ([fe2d7d9](https://github.com/swc-project/swc/commit/fe2d7d93aef6137485b9f160422795fec2959235))
+
+
+- **(deps)** Update npm ([#12859](https://github.com/swc-project/swc/issues/12859)) ([21ef54a](https://github.com/swc-project/swc/commit/21ef54a5bf2b4d616df0c61ce134c9d3e81b9432))
+
+
+- **(deps)** Update actions ([#12464](https://github.com/swc-project/swc/issues/12464)) ([7505563](https://github.com/swc-project/swc/commit/7505563f4a9a71c3e0efb4755a88d61fa0d62485))
+
+### Performance
+
+
+
+- **(bindings)** 8–10% smaller addons, 11–12% less decode time, 29.4 MB less compression-table memory ([#12740](https://github.com/swc-project/swc/issues/12740)) ([d875d0f](https://github.com/swc-project/swc/commit/d875d0f5615eb63a3b759ee93f96f17a1ed083c9))
+
+
+- **(bindings)** Prefer enabled zstd compression for Btrfs native addons ([#12739](https://github.com/swc-project/swc/issues/12739)) ([06ee434](https://github.com/swc-project/swc/commit/06ee4346efa52b2d80bdb99e48101830e17376df))
+
+
+- **(es/minifier)** Skip merging declarations that can't be inlined ([#12725](https://github.com/swc-project/swc/issues/12725)) ([08d1df3](https://github.com/swc-project/swc/commit/08d1df3a85648e41c083e3d55f7373e911a721de))
+
+
+- **(es/minifier)** Avoid repeated simplification of unused values ([#12736](https://github.com/swc-project/swc/issues/12736)) ([3e89d83](https://github.com/swc-project/swc/commit/3e89d83e4193febd1274f22b86de68bd8ad3c1eb))
+
+
+- Disable all unnecessary `default-features` ([#11208](https://github.com/swc-project/swc/issues/11208)) ([3771f82](https://github.com/swc-project/swc/commit/3771f82934f075eca2a40914ed97efd1885b4133))
+
+
+- Speed up swc_ecma_codegen JsWriter hot path ([#11870](https://github.com/swc-project/swc/issues/11870)) ([8da05e3](https://github.com/swc-project/swc/commit/8da05e3a3d0b89d24faf9dc2b5f127d8b448d52b))
+
+### Refactor
+
+
+
+- **(es/hygiene)** Fix typo in the analyzer_and_collector module name ([#12789](https://github.com/swc-project/swc/issues/12789)) ([7cb75f9](https://github.com/swc-project/swc/commit/7cb75f96392a89100c5d53dbcbf9340a96fe0dbb))
+
+
+- **(es/minifier)** Check nested `var` declarations in `can_inline_fn_stmt` without a visitor ([#12783](https://github.com/swc-project/swc/issues/12783)) ([496cb67](https://github.com/swc-project/swc/commit/496cb67293629c6aedeb496aa3e979e859e05bd0))
+
+### Testing
+
+
+
+- **(cli)** Wait for rebuilt output in watch source map test ([#12805](https://github.com/swc-project/swc/issues/12805)) ([0057ead](https://github.com/swc-project/swc/commit/0057ead404130597605ac1ecfb3763fc710a431d))
+
+### Ci
+
+
+
+- Retry wasm-pack downloads in WASM tests ([#12732](https://github.com/swc-project/swc/issues/12732)) ([c8d37f1](https://github.com/swc-project/swc/commit/c8d37f173207e7f8d7e2bc029a10d9babe95ed44))
+
+
+- Allow jdalton in the Individuals group ([#12746](https://github.com/swc-project/swc/issues/12746)) ([615ac77](https://github.com/swc-project/swc/commit/615ac77bee6b68540182e5794a01ca11b22fe276))
+
+
+- Ask closed PR authors not to post unnecessary comments ([#12786](https://github.com/swc-project/swc/issues/12786)) ([df1c018](https://github.com/swc-project/swc/commit/df1c01862bbe6d4e11f7f367c093d412a66ea740))
+
+
+- Cache Clippy builds and fix Rust during local builds ([#12794](https://github.com/swc-project/swc/issues/12794)) ([72e60d9](https://github.com/swc-project/swc/commit/72e60d96b4e86e60ff55d99da994746fec52fa7b))
+
 ## [1.16.22] - 2026-11-05
 
 ### Bug Fixes
@@ -2047,283 +2324,21 @@
 
 
 
-- **(es/codegen)** Emit leading comments for JSX elements, fragments, and empty expressions ([#11488](https://github.com/swc-project/swc/issues/11488)) ([1520633](https://github.com/swc-project/swc/commit/1520633549965eb6838c80d4389431074613bd0e))
-
-
-- **(es/decorators)** Invoke addInitializer callbacks for decorated fields ([#11495](https://github.com/swc-project/swc/issues/11495)) ([11cfe4d](https://github.com/swc-project/swc/commit/11cfe4deaea8c66cd1f78e8894b4df11ebdbe0f7))
-
-
-- **(es/es3)** Visit export decl body even if name is not reserved ([#11473](https://github.com/swc-project/swc/issues/11473)) ([9113fff](https://github.com/swc-project/swc/commit/9113fffc8cae6d379c5ce7bfd9f5373f6ee9a3aa))
-
-
-- **(es/es3)** Remove duplicate code ([#11499](https://github.com/swc-project/swc/issues/11499)) ([fbee775](https://github.com/swc-project/swc/commit/fbee7752443e491ce24b590e00d78677b7e4c8f4))
-
-
-- **(es/minifier)** Treat new expression with empty class as side-effect free ([#11455](https://github.com/swc-project/swc/issues/11455)) ([a33a45e](https://github.com/swc-project/swc/commit/a33a45e3bd4e6227d143174198d36f7cbc4b9f2b))
-
-
-- **(es/minifier)** Escape control characters when converting strings to template literals ([#11464](https://github.com/swc-project/swc/issues/11464)) ([028551f](https://github.com/swc-project/swc/commit/028551f4f0d00c3880df8af324d3b5eb2637cfb9))
-
-
-- **(es/minifier)** Handle unused parameters with default values ([#11494](https://github.com/swc-project/swc/issues/11494)) ([6ed1ee9](https://github.com/swc-project/swc/commit/6ed1ee9ca1e816aedfe0387d240479c1dbfcffef))
-
-
-- **(es/module)** Preserve ./ prefix for hidden directory imports ([#11489](https://github.com/swc-project/swc/issues/11489)) ([a005391](https://github.com/swc-project/swc/commit/a0053916e786711be01f73c767e3c2283c9fb4f6))
-
-
-- **(es/parser)** Validate dynamic import argument count ([#11462](https://github.com/swc-project/swc/issues/11462)) ([2f67591](https://github.com/swc-project/swc/commit/2f67591e2c9bb41a711d739e6bc81d20a673bfd6))
-
-
-- **(es/parser)** Allow compilation with --no-default-features ([#11460](https://github.com/swc-project/swc/issues/11460)) ([b70c5f8](https://github.com/swc-project/swc/commit/b70c5f8ade85c3e4a17e0fed61ce850ab6b1f53c))
-
-
-- **(es/parser)** Skip emitting TS1102 in TypeScript mode ([#11463](https://github.com/swc-project/swc/issues/11463)) ([e6f5b06](https://github.com/swc-project/swc/commit/e6f5b06561c1d87d0235aea5cfce9c253afdcc74))
-
-
-- **(es/parser)** Reject ambiguous generic arrow functions in TSX mode ([#11491](https://github.com/swc-project/swc/issues/11491)) ([ac00915](https://github.com/swc-project/swc/commit/ac00915ba027bbb2c805ad0abd8d945d7dcf4055))
-
-
 - **(es/parser)** Disallow NumericLiteralSeparator with BigInts ([#11510](https://github.com/swc-project/swc/issues/11510)) ([6b3644b](https://github.com/swc-project/swc/commit/6b3644b9ca58530a5e0bb92586bdf8210b89124f))
-
-
-- **(es/react)** Preserve HTML entity-encoded whitespace in JSX ([#11474](https://github.com/swc-project/swc/issues/11474)) ([7d433a9](https://github.com/swc-project/swc/commit/7d433a95ccc372535b4f5b9dc691cbd313c2f388))
-
-
-- **(es/renamer)** Prevent duplicate parameter names with destructuring patterns ([#11456](https://github.com/swc-project/swc/issues/11456)) ([e25a2c8](https://github.com/swc-project/swc/commit/e25a2c82db0e33c098a8ecd19bb933115e74ac1a))
-
-
-- **(es/testing)** Skip update when expected output has invalid code ([#11469](https://github.com/swc-project/swc/issues/11469)) ([2be6b8a](https://github.com/swc-project/swc/commit/2be6b8a1fe3f55c30655f82dcf0cf6c04aa9a331))
-
-
-- **(es/typescript)** Don't mark enums with opaque members as pure ([#11452](https://github.com/swc-project/swc/issues/11452)) ([b713fae](https://github.com/swc-project/swc/commit/b713fae8cc1b4fb7a45ffb4bf4a7e9d1facb651f))
-
-
-- **(preset-env)** Distinguish unknown browser vs empty config ([#11457](https://github.com/swc-project/swc/issues/11457)) ([1310957](https://github.com/swc-project/swc/commit/1310957bec15ce2352dcb2dde8adb77664625c69))
-
-### Documentation
-
-
-
-- Replace swc.config.js references with .swcrc ([#11485](https://github.com/swc-project/swc/issues/11485)) ([fec8d2c](https://github.com/swc-project/swc/commit/fec8d2cbb8e7f5eaaed369dd1b45347839fa0c18))
 
 ### Features
 
-
-
-- **(cli)** Add --root-mode argument for .swcrc resolution ([#11501](https://github.com/swc-project/swc/issues/11501)) ([b53a0e2](https://github.com/swc-project/swc/commit/b53a0e2a98a7556c5f8a74270a717e4078793053))
 
 
 - **(es/module)** Make module transforms optional via `module` feature ([#11509](https://github.com/swc-project/swc/issues/11509)) ([b94a178](https://github.com/swc-project/swc/commit/b94a17851c9032e0e17c3c9912cfdb60d00722f4))
 
 
-- **(es/regexp)** Implement unicode property escape transpilation ([#11472](https://github.com/swc-project/swc/issues/11472)) ([a2e0ba0](https://github.com/swc-project/swc/commit/a2e0ba0151fdde2c11c093d3ab2960410f4ffb86))
-
-
 - **(es/transformer)** Merge ES3 hooks into swc_ecma_transformer ([#11503](https://github.com/swc-project/swc/issues/11503)) ([5efcac9](https://github.com/swc-project/swc/commit/5efcac946f5cf88e900da2867dc8b92c411bdd18))
-
-### Miscellaneous Tasks
-
-
-
-- **(es/minifier)** Extend OrderedChain to support more node types ([#11477](https://github.com/swc-project/swc/issues/11477)) ([aa9d789](https://github.com/swc-project/swc/commit/aa9d789953fc8e62e07b91e25137573d3a4d70d7))
 
 ### Performance
 
-
-
-- **(bindings)** Optimize string handling by avoiding unnecessary clones ([#11490](https://github.com/swc-project/swc/issues/11490)) ([81daaaa](https://github.com/swc-project/swc/commit/81daaaa054a579fd2b425c5362b33ffc90471e6f))
-
-
-- **(es/codegen)** Make `commit_pending_semi` explicit in `write_punct` ([#11492](https://github.com/swc-project/swc/issues/11492)) ([5a27fc0](https://github.com/swc-project/swc/commit/5a27fc0c49872098339bf897957af5a6b459abf9))
-
-
-- **(es/es2015)** Port ES2015 transforms to hook-based visitors ([#11484](https://github.com/swc-project/swc/issues/11484)) ([a54eb0e](https://github.com/swc-project/swc/commit/a54eb0ef7518f759e52636162870f90233ef8532))
-
-
-- **(es/es3)** Use hooks pattern for single AST traversal ([#11483](https://github.com/swc-project/swc/issues/11483)) ([a139fba](https://github.com/swc-project/swc/commit/a139fba3b9aca632e02e64333312c989f10e0ef8))
-
-
-- **(es/minifier)** Use combined AST traversal ([#11471](https://github.com/swc-project/swc/issues/11471)) ([c611663](https://github.com/swc-project/swc/commit/c611663e9f22293233d5bd8084c3de703dec8b14))
 
 
 - **(es/transformer)** Add inline hint ([#11508](https://github.com/swc-project/swc/issues/11508)) ([d72c9df](https://github.com/swc-project/swc/commit/d72c9df7e390389c3f9a2645341f920c5d42d0db))
-
-### Refactor
-
-
-
-- **(es/compat)** Put ES3 crates behind feature flag ([#11480](https://github.com/swc-project/swc/issues/11480)) ([d5a8d84](https://github.com/swc-project/swc/commit/d5a8d8447a6a4517372a5d52151e6732d74a1ade))
-
-### Testing
-
-
-
-- **(es/minifier)** Add test case for `merge_imports` order preservation ([#11458](https://github.com/swc-project/swc/issues/11458)) ([b874a05](https://github.com/swc-project/swc/commit/b874a05d5cde160c4d40f0d73f871fdb1746a753))
-
-
-- **(es/parser)** Add error tests for import.source and import.defer with too many args ([#11466](https://github.com/swc-project/swc/issues/11466)) ([7313462](https://github.com/swc-project/swc/commit/731346282ebdb11fd3a1fb6b558cc83982e4afcb))
-
-
-- **(es/parser)** Check `handler.has_errors()` in test error parsing ([#11487](https://github.com/swc-project/swc/issues/11487)) ([fade647](https://github.com/swc-project/swc/commit/fade647452ed288d42336a4c5580b49bd4953e23))
-
-
-- Replace deprecated `cargo_bin` function with `cargo_bin!` macro ([#11461](https://github.com/swc-project/swc/issues/11461)) ([73f77b6](https://github.com/swc-project/swc/commit/73f77b6331b1501592315b78babcc96d9ae9b483))
-
-## [1.15.10] - 2026-01-19
-
-### Bug Fixes
-
-
-
-- **(ci)** Handle merged PRs separately in milestone manager ([#11409](https://github.com/swc-project/swc/issues/11409)) ([3554268](https://github.com/swc-project/swc/commit/3554268dcb7c8af4abfe0a06e61a382a23c4a3eb))
-
-
-- **(es/compat)** Preserve this context in nested arrow functions ([#11423](https://github.com/swc-project/swc/issues/11423)) ([f2bdaf2](https://github.com/swc-project/swc/commit/f2bdaf27d869a6d54a3dd47cd47e63c5b39a4d5c))
-
-
-- **(es/es2017)** Replace `this` in arrow functions during async-to-generator ([#11450](https://github.com/swc-project/swc/issues/11450)) ([a993da6](https://github.com/swc-project/swc/commit/a993da6fb6e43bdbc2cd3a288c8b5be1b79e08c0))
-
-### Features
-
-
-
-- **(bindings/wasm)** Enable ecma_lints feature to support semantic error detection ([#11414](https://github.com/swc-project/swc/issues/11414)) ([1faa4a5](https://github.com/swc-project/swc/commit/1faa4a57454ef3932c75a1aca7dd36e37bb215d3))
-
-
-- **(es/hooks)** Implement VisitMutHook for Either type ([#11428](https://github.com/swc-project/swc/issues/11428)) ([395c85e](https://github.com/swc-project/swc/commit/395c85e921eeb0cad661c8714d97372970cbfb6c))
-
-
-- **(es/hooks)** Implement VisitMutHook for Option<H> ([#11429](https://github.com/swc-project/swc/issues/11429)) ([0bf1954](https://github.com/swc-project/swc/commit/0bf195421de167b3a01f710be7578d1cedf033b9))
-
-
-- **(es/hooks)** Add VisitHook trait for immutable AST visitors ([#11437](https://github.com/swc-project/swc/issues/11437)) ([3efb41d](https://github.com/swc-project/swc/commit/3efb41d97e2cdb1d593c55c841c016eb2958ee72))
-
-
-- **(es/minifier)** Improve nested template literal evaluation ([#11411](https://github.com/swc-project/swc/issues/11411)) ([147df2f](https://github.com/swc-project/swc/commit/147df2f0233c4b701311675dc7c237ee18f0c854))
-
-
-- **(es/minifier)** Remove inlined IIFE arg and param ([#11436](https://github.com/swc-project/swc/issues/11436)) ([2bc5d40](https://github.com/swc-project/swc/commit/2bc5d402ade64f84523bfa7cf0c2da88ef494ad6))
-
-
-- **(es/minifier)** Remove inlined IIFE arg and param ([#11446](https://github.com/swc-project/swc/issues/11446)) ([baa1ae3](https://github.com/swc-project/swc/commit/baa1ae3510668f9969bf5cd73ba4e3d66aa74fa0))
-
-### Miscellaneous Tasks
-
-
-
-- **(deps)** Update `rkyv` ([#11419](https://github.com/swc-project/swc/issues/11419)) ([432197b](https://github.com/swc-project/swc/commit/432197bdc7c574fbd8829ad5a6e0b3108ccb1d3c))
-
-
-- **(deps)** Update lru to 0.16.3 ([#11438](https://github.com/swc-project/swc/issues/11438)) ([67c2d75](https://github.com/swc-project/swc/commit/67c2d752910c945732cf4deebf2af0f8a110e880))
-
-
-- **(deps)** Update browserslist-data to v0.1.5 ([#11454](https://github.com/swc-project/swc/issues/11454)) ([e9f78f0](https://github.com/swc-project/swc/commit/e9f78f032f7d85a500037cdc82babdcf2d2be99a))
-
-
-- **(helpers)** Replace MagicString with ast-grep's built-in edit API ([#11410](https://github.com/swc-project/swc/issues/11410)) ([a3f0d33](https://github.com/swc-project/swc/commit/a3f0d33916f7ad225d8320c499a8dd0f7b46e5b9))
-
-
-- **(hstr/wtf8)** Address legacy FIXME comments by switching to derives ([#11416](https://github.com/swc-project/swc/issues/11416)) ([f03bfd8](https://github.com/swc-project/swc/commit/f03bfd8dd15630acbcdb011d64bdea5c1a0ccf79))
-
-### Performance
-
-
-
-- **(es/codegen, es/utils)** Migrate to dragonbox_ecma for faster Number::toString ([#11412](https://github.com/swc-project/swc/issues/11412)) ([b7978cc](https://github.com/swc-project/swc/commit/b7978cc9dbe92b26d781748d09ad50e2f1a6343b))
-
-
-- **(es/react)** Optimize JSX transforms to reduce allocations ([#11425](https://github.com/swc-project/swc/issues/11425)) ([2a20cb6](https://github.com/swc-project/swc/commit/2a20cb6e34bed4260efe2a1b87165f52f9b3d45c))
-
-### Refactor
-
-
-
-- **(es)** Improve TypeScript transform configuration structure ([#11434](https://github.com/swc-project/swc/issues/11434)) ([f33a975](https://github.com/swc-project/swc/commit/f33a975c74f63f8d8e3c05db5166912c432ae18b))
-
-
-- **(es/minifier)** Migrate MinifierPass to Pass trait ([#11442](https://github.com/swc-project/swc/issues/11442)) ([a41e631](https://github.com/swc-project/swc/commit/a41e63193c86290f20fec6529d7aa944562df713))
-
-
-- **(es/minifier)** Improve tpl to str ([#11415](https://github.com/swc-project/swc/issues/11415)) ([0239523](https://github.com/swc-project/swc/commit/0239523c3863f3c0c8f8a3c7d486b64213fc60ff))
-
-
-- **(es/react)** Port to VisitMutHook ([#11418](https://github.com/swc-project/swc/issues/11418)) ([9604d9c](https://github.com/swc-project/swc/commit/9604d9cc8a3d265d66ab32c1f70c25031b09cc18))
-
-
-- **(es/transformer)** Remove OptionalHook wrapper in favor of Option<H> ([#11430](https://github.com/swc-project/swc/issues/11430)) ([72da6bd](https://github.com/swc-project/swc/commit/72da6bdd526eff0fdde76f22a978cbec736b9d3c))
-
-
-- **(es/transforms)** Migrate TypeScript transform to Pass trait ([#11439](https://github.com/swc-project/swc/issues/11439)) ([dd007c6](https://github.com/swc-project/swc/commit/dd007c64a691d37f6d4903624a8dfa39d389f912))
-
-### Testing
-
-
-
-- **(es)** Enable benchmark for `swc` ([#11420](https://github.com/swc-project/swc/issues/11420)) ([3a50a25](https://github.com/swc-project/swc/commit/3a50a2592784a418ef3312b0f445bde2762959ca))
-
-
-- Disable LTO for benchmarks ([#11421](https://github.com/swc-project/swc/issues/11421)) ([af3c2d3](https://github.com/swc-project/swc/commit/af3c2d36d772eab7905db717f8be2080fd14abec))
-
-
-- Use rstest as the test framework ([#11417](https://github.com/swc-project/swc/issues/11417)) ([fae258f](https://github.com/swc-project/swc/commit/fae258f530d2f54fa148f90225e9a7740de57d96))
-
-### Ci
-
-
-
-- Collapse preivous `claude[bot]` PR review comments ([affb6a2](https://github.com/swc-project/swc/commit/affb6a29de9a511148a3483149aa5a574720fccf))
-
-## [1.15.8] - 2025-12-30
-
-### Bug Fixes
-
-
-
-- **(es/minifier)** Remove unused webpack-related code ([#11397](https://github.com/swc-project/swc/issues/11397)) ([8e4eab4](https://github.com/swc-project/swc/commit/8e4eab4c900d5a870788388cd32c35a32104643d))
-
-
-- **(es/minifier)** Evaluate TemplateLiteral in BinaryExpression ([#11406](https://github.com/swc-project/swc/issues/11406)) ([8d1b6f6](https://github.com/swc-project/swc/commit/8d1b6f613e61b7d7cf9ac9b9071bbe671b8baa8c))
-
-
-- **(es/minifier)** More strict check if cannot add ident when invoking IIFE ([#11399](https://github.com/swc-project/swc/issues/11399)) ([03642aa](https://github.com/swc-project/swc/commit/03642aafd32af9d07803603795ae13b0fc80bf3a))
-
-### Features
-
-
-
-- **(es/minifier)** Support BinaryExpression for Evaluator ([#11390](https://github.com/swc-project/swc/issues/11390)) ([6c76f0a](https://github.com/swc-project/swc/commit/6c76f0adc39cbc72cbf3b81fdc2f521a5d0b6f7b))
-
-
-- **(es/transformer)** Merge `static_blocks` ([#11403](https://github.com/swc-project/swc/issues/11403)) ([55a5083](https://github.com/swc-project/swc/commit/55a5083f02e2eabd79e0839268f0a74aff2f69a4))
-
-### Performance
-
-
-
-- **(es/parser)** Remove `Iterator` implementation for `Lexer` ([#11393](https://github.com/swc-project/swc/issues/11393)) ([5941018](https://github.com/swc-project/swc/commit/59410188a2037ab88b516cddf4401149cc739ee8))
-
-
-- **(es/parser)** Optimize `do_outside_of_context` and `do_inside_of_context` ([#11394](https://github.com/swc-project/swc/issues/11394)) ([4210cf1](https://github.com/swc-project/swc/commit/4210cf1ca1ec37a624cbeb36d8821855c3f56d41))
-
-
-- **(es/parser)** Remove `is_first` in lexer state ([#11395](https://github.com/swc-project/swc/issues/11395)) ([97d903b](https://github.com/swc-project/swc/commit/97d903b4e580e99d0a02463c0a38e780f76bd274))
-
-
-- **(es/parser)** Use `byte_search` to optimize `scan_jsx_token` ([#11398](https://github.com/swc-project/swc/issues/11398)) ([f9b4da2](https://github.com/swc-project/swc/commit/f9b4da2bd85d160b3ee4b3296ed520388675b90e))
-
-
-- Reduce binary size with panic=abort and ICU optimizations ([#11401](https://github.com/swc-project/swc/issues/11401)) ([18088b2](https://github.com/swc-project/swc/commit/18088b29826acd0948e9682e0de5ab47db399d32))
-
-### Refactor
-
-
-
-- **(es/compiler)** Drop the crate ([#11407](https://github.com/swc-project/swc/issues/11407)) ([8faa14e](https://github.com/swc-project/swc/commit/8faa14ec0882dc20780fdc2c1fdba93d6cde7772))
-
-
-- **(es/minifier)** Move drop_console and unsafes from Pure to Optimizer ([#11388](https://github.com/swc-project/swc/issues/11388)) ([ee40804](https://github.com/swc-project/swc/commit/ee408042547f0c3fe4d3a5dd2599a7846b619852))
-
-
-- **(es/parser)** Distinguish JsxText from Str ([#11387](https://github.com/swc-project/swc/issues/11387)) ([63c4c44](https://github.com/swc-project/swc/commit/63c4c440a135be06179b4fdc03a2b7a5e9606c1c))
 
 <!-- generated by git-cliff -->
