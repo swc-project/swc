@@ -274,6 +274,9 @@
 
 
 
+- **(publish)** Fix Linux Docker native builds ([#12870](https://github.com/swc-project/swc/issues/12870)) ([31ced5a](https://github.com/swc-project/swc/commit/31ced5ada48db9a6e7ba31213718456e0458716e))
+
+
 - Retry wasm-pack downloads in WASM tests ([#12732](https://github.com/swc-project/swc/issues/12732)) ([c8d37f1](https://github.com/swc-project/swc/commit/c8d37f173207e7f8d7e2bc029a10d9babe95ed44))
 
 

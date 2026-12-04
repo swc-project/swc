@@ -1,4 +1,12 @@
 # Changelog
+## [unreleased]
+
+### Ci
+
+
+
+- **(publish)** Fix Linux Docker native builds ([#12870](https://github.com/swc-project/swc/issues/12870)) ([31ced5a](https://github.com/swc-project/swc/commit/31ced5ada48db9a6e7ba31213718456e0458716e))
+
 ## [swc_core@v85.2.1] - 2026-12-04
 
 ### Bug Fixes
