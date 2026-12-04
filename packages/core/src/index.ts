@@ -13,10 +13,18 @@ import type {
 export type * from "@swc/types";
 // @ts-ignore
 export { newMangleNameCache as experimental_newMangleNameCache } from "./binding";
-import { BundleInput, compileBundleOptions } from "./spack";
+import type { BundleInput } from "./spack";
 import * as assert from "assert";
 // @ts-ignore
 import type { NapiMinifyExtra } from "./binding";
+
+/**
+ * Error message of the deprecated `bundle()` API. The native bundler
+ * (`swc_bundler`) was removed, so this API cannot do any work. The API stays so
+ * that removing the bundler is not a breaking change for imports and types.
+ */
+const BUNDLE_REMOVED_MESSAGE =
+    "`bundle()` (spack) was removed from @swc/core because the bundler is no longer maintained. Use a dedicated bundler instead.";
 
 // Allow overrides to the location of the .node binding file
 const bindingsOverride = process.env["SWC_BINARY_PATH"];
@@ -55,7 +63,7 @@ type ProgramEnvelope = {
 };
 
 const programSourceContextKey: unique symbol = Symbol(
-    "@swc/core.programSourceContext"
+    "@swc/core.programSourceContext",
 );
 
 type ProgramWithSourceContext = Program & {
@@ -64,7 +72,7 @@ type ProgramWithSourceContext = Program & {
 
 function attachProgramSourceContext<T extends Program>(
     program: T,
-    sourceContext?: ProgramSourceContext | null
+    sourceContext?: ProgramSourceContext | null,
 ): T {
     if (!sourceContext || typeof program !== "object" || program === null) {
         return program;
@@ -85,7 +93,7 @@ function attachProgramSourceContext<T extends Program>(
 }
 
 function getProgramSourceContext(
-    program: Program
+    program: Program,
 ): ProgramSourceContext | undefined {
     return (program as ProgramWithSourceContext)[programSourceContextKey];
 }
@@ -103,10 +111,7 @@ function parseProgramJson(json: string): Program {
         "program" in value &&
         value.program
     ) {
-        return attachProgramSourceContext(
-            value.program,
-            value.sourceContext
-        );
+        return attachProgramSourceContext(value.program, value.sourceContext);
     }
 
     return value as Program;
@@ -146,18 +151,44 @@ export function plugins(ps: Plugin[]): Plugin {
 export class Compiler {
     private fallbackBindingsPluginWarningDisplayed = false;
 
-    async minify(src: string | Buffer, opts?: JsMinifyOptions, extras?: NapiMinifyExtra): Promise<Output> {
+    async minify(
+        src: string | Buffer,
+        opts?: JsMinifyOptions,
+        extras?: NapiMinifyExtra,
+    ): Promise<Output> {
         if (bindings) {
-            return bindings.minify(Buffer.from(!Buffer.isBuffer(src) && typeof src === 'object' ? JSON.stringify(src) : src), toBuffer(opts ?? {}), !Buffer.isBuffer(src) && typeof src === 'object', extras ?? {});
+            return bindings.minify(
+                Buffer.from(
+                    !Buffer.isBuffer(src) && typeof src === "object"
+                        ? JSON.stringify(src)
+                        : src,
+                ),
+                toBuffer(opts ?? {}),
+                !Buffer.isBuffer(src) && typeof src === "object",
+                extras ?? {},
+            );
         } else if (fallbackBindings) {
             return fallbackBindings.minify(src, opts);
         }
         throw new Error("Bindings not found.");
     }
 
-    minifySync(src: string | Buffer, opts?: JsMinifyOptions, extras?: NapiMinifyExtra): Output {
+    minifySync(
+        src: string | Buffer,
+        opts?: JsMinifyOptions,
+        extras?: NapiMinifyExtra,
+    ): Output {
         if (bindings) {
-            return bindings.minifySync(Buffer.from(!Buffer.isBuffer(src) && typeof src === 'object' ? JSON.stringify(src) : src), toBuffer(opts ?? {}), !Buffer.isBuffer(src) && typeof src === 'object', extras ?? {});
+            return bindings.minifySync(
+                Buffer.from(
+                    !Buffer.isBuffer(src) && typeof src === "object"
+                        ? JSON.stringify(src)
+                        : src,
+                ),
+                toBuffer(opts ?? {}),
+                !Buffer.isBuffer(src) && typeof src === "object",
+                extras ?? {},
+            );
         } else if (fallbackBindings) {
             return fallbackBindings.minifySync(src, opts);
         }
@@ -169,24 +200,24 @@ export class Compiler {
      */
     parse(
         src: string,
-        options: ParseOptions & { isModule: false }
+        options: ParseOptions & { isModule: false },
     ): Promise<Script>;
     parse(
         src: string,
         options?: ParseOptions,
-        filename?: string
+        filename?: string,
     ): Promise<Module>;
     async parse(
         src: string,
         options?: ParseOptions,
-        filename?: string
+        filename?: string,
     ): Promise<Program> {
         options = options || { syntax: "ecmascript" };
         options.syntax = options.syntax || "ecmascript";
 
         if (!bindings && !!fallbackBindings) {
             throw new Error(
-                "Fallback bindings does not support this interface yet."
+                "Fallback bindings does not support this interface yet.",
             );
         } else if (!bindings) {
             throw new Error("Bindings not found.");
@@ -209,7 +240,7 @@ export class Compiler {
 
         if (bindings) {
             return parseProgramJson(
-                bindings.parseSync(src, toBuffer(options), filename)
+                bindings.parseSync(src, toBuffer(options), filename),
             );
         } else if (fallbackBindings) {
             return fallbackBindings.parseSync(src, options);
@@ -220,7 +251,7 @@ export class Compiler {
 
     parseFile(
         path: string,
-        options: ParseOptions & { isModule: false }
+        options: ParseOptions & { isModule: false },
     ): Promise<Script>;
     parseFile(path: string, options?: ParseOptions): Promise<Module>;
     async parseFile(path: string, options?: ParseOptions): Promise<Program> {
@@ -229,7 +260,7 @@ export class Compiler {
 
         if (!bindings && !!fallbackBindings) {
             throw new Error(
-                "Fallback bindings does not support filesystem access."
+                "Fallback bindings does not support filesystem access.",
             );
         } else if (!bindings) {
             throw new Error("Bindings not found.");
@@ -242,7 +273,7 @@ export class Compiler {
 
     parseFileSync(
         path: string,
-        options: ParseOptions & { isModule: false }
+        options: ParseOptions & { isModule: false },
     ): Script;
     parseFileSync(path: string, options?: ParseOptions): Module;
     parseFileSync(path: string, options?: ParseOptions): Program {
@@ -251,13 +282,15 @@ export class Compiler {
 
         if (!bindings && !!fallbackBindings) {
             throw new Error(
-                "Fallback bindings does not support filesystem access"
+                "Fallback bindings does not support filesystem access",
             );
         } else if (!bindings) {
             throw new Error("Bindings not found.");
         }
 
-        return parseProgramJson(bindings.parseFileSync(path, toBuffer(options)));
+        return parseProgramJson(
+            bindings.parseFileSync(path, toBuffer(options)),
+        );
     }
 
     /**
@@ -308,26 +341,26 @@ export class Compiler {
                 const m =
                     typeof src === "string"
                         ? await this.parse(
-                            src,
-                            options?.jsc?.parser,
-                            options.filename
-                        )
+                              src,
+                              options?.jsc?.parser,
+                              options.filename,
+                          )
                         : src;
                 return this.transform(
                     copyProgramSourceContext(m, plugin(m)),
-                    newOptions
+                    newOptions,
                 );
             }
 
             return bindings.transform(
                 isModule ? stringifyProgram(src) : src,
                 isModule,
-                toBuffer(newOptions)
+                toBuffer(newOptions),
             );
         } else if (fallbackBindings) {
             if (plugin && !this.fallbackBindingsPluginWarningDisplayed) {
                 console.warn(
-                    `Fallback bindings does not support legacy plugins, it'll be ignored.`
+                    `Fallback bindings does not support legacy plugins, it'll be ignored.`,
                 );
                 this.fallbackBindingsPluginWarningDisplayed = true;
             }
@@ -354,32 +387,32 @@ export class Compiler {
                 const m =
                     typeof src === "string"
                         ? this.parseSync(
-                            src,
-                            options?.jsc?.parser,
-                            options.filename
-                        )
+                              src,
+                              options?.jsc?.parser,
+                              options.filename,
+                          )
                         : src;
                 return this.transformSync(
                     copyProgramSourceContext(m, plugin(m)),
-                    newOptions
+                    newOptions,
                 );
             }
 
             return bindings.transformSync(
                 isModule ? stringifyProgram(src) : src,
                 isModule,
-                toBuffer(newOptions)
+                toBuffer(newOptions),
             );
         } else if (fallbackBindings) {
             if (plugin && !this.fallbackBindingsPluginWarningDisplayed) {
                 console.warn(
-                    `Fallback bindings does not support legacy plugins, it'll be ignored.`
+                    `Fallback bindings does not support legacy plugins, it'll be ignored.`,
                 );
                 this.fallbackBindingsPluginWarningDisplayed = true;
             }
             return fallbackBindings.transformSync(
                 isModule ? JSON.stringify(src) : src,
-                options
+                options,
             );
         }
 
@@ -389,7 +422,7 @@ export class Compiler {
     async transformFile(path: string, options?: Options): Promise<Output> {
         if (!bindings && !!fallbackBindings) {
             throw new Error(
-                "Fallback bindings does not support filesystem access."
+                "Fallback bindings does not support filesystem access.",
             );
         } else if (!bindings) {
             throw new Error("Bindings not found.");
@@ -409,7 +442,7 @@ export class Compiler {
             const m = await this.parseFile(path, options?.jsc?.parser);
             return this.transform(
                 copyProgramSourceContext(m, plugin(m)),
-                newOptions
+                newOptions,
             );
         }
 
@@ -419,7 +452,7 @@ export class Compiler {
     transformFileSync(path: string, options?: Options): Output {
         if (!bindings && !!fallbackBindings) {
             throw new Error(
-                "Fallback bindings does not support filesystem access."
+                "Fallback bindings does not support filesystem access.",
             );
         } else if (!bindings) {
             throw new Error("Bindings not found.");
@@ -439,60 +472,34 @@ export class Compiler {
             const m = this.parseFileSync(path, options?.jsc?.parser);
             return this.transformSync(
                 copyProgramSourceContext(m, plugin(m)),
-                newOptions
+                newOptions,
             );
         }
 
         return bindings.transformFileSync(
             path,
             /* isModule */ false,
-            toBuffer(newOptions)
+            toBuffer(newOptions),
         );
     }
 
+    /**
+     * @deprecated The bundler (`spack`) was removed from `@swc/core`. This
+     * method is kept only so that existing imports and type checks do not
+     * break, and it always rejects. Use a dedicated bundler instead.
+     */
     async bundle(
-        options?: BundleInput | string
+        _options?: BundleInput | string,
     ): Promise<{ [name: string]: Output }> {
-        if (!bindings && !!fallbackBindings) {
-            throw new Error(
-                "Fallback bindings does not support this interface yet."
-            );
-        } else if (!bindings) {
-            throw new Error("Bindings not found.");
-        }
-
-        const opts = await compileBundleOptions(options);
-
-        if (Array.isArray(opts)) {
-            const all = await Promise.all(
-                opts.map(async (opt) => {
-                    return this.bundle(opt);
-                })
-            );
-            let obj = {} as any;
-            for (const o of all) {
-                obj = {
-                    ...obj,
-                    ...o,
-                };
-            }
-            return obj;
-        }
-
-        return bindings.bundle(
-            toBuffer({
-                ...opts,
-            })
-        );
+        throw new Error(BUNDLE_REMOVED_MESSAGE);
     }
 }
 
 const compiler = new Compiler();
 
-
 export function experimental_analyze(
     src: string,
-    options?: WasmAnalysisOptions
+    options?: WasmAnalysisOptions,
 ): Promise<string> {
     return bindings.analyze(src, toBuffer(options));
 }
@@ -502,7 +509,7 @@ export function experimental_analyze(
  */
 export function parse(
     src: string,
-    options: ParseOptions & { isModule: false }
+    options: ParseOptions & { isModule: false },
 ): Promise<Script>;
 export function parse(src: string, options?: ParseOptions): Promise<Module>;
 export function parse(src: string, options?: ParseOptions): Promise<Program> {
@@ -511,7 +518,7 @@ export function parse(src: string, options?: ParseOptions): Promise<Program> {
 
 export function parseSync(
     src: string,
-    options: ParseOptions & { isModule: false }
+    options: ParseOptions & { isModule: false },
 ): Script;
 export function parseSync(src: string, options?: ParseOptions): Module;
 export function parseSync(src: string, options?: ParseOptions): Program {
@@ -520,22 +527,22 @@ export function parseSync(src: string, options?: ParseOptions): Program {
 
 export function parseFile(
     path: string,
-    options: ParseOptions & { isModule: false }
+    options: ParseOptions & { isModule: false },
 ): Promise<Script>;
 export function parseFile(
     path: string,
-    options?: ParseOptions
+    options?: ParseOptions,
 ): Promise<Module>;
 export function parseFile(
     path: string,
-    options?: ParseOptions
+    options?: ParseOptions,
 ): Promise<Program> {
     return compiler.parseFile(path, options);
 }
 
 export function parseFileSync(
     path: string,
-    options: ParseOptions & { isModule: false }
+    options: ParseOptions & { isModule: false },
 ): Script;
 export function parseFileSync(path: string, options?: ParseOptions): Module;
 export function parseFileSync(path: string, options?: ParseOptions): Program {
@@ -552,21 +559,21 @@ export function printSync(m: Program, options?: Options): Output {
 
 export function transform(
     src: string | Program,
-    options?: Options
+    options?: Options,
 ): Promise<Output> {
     return compiler.transform(src, options);
 }
 
 export function transformSync(
     src: string | Program,
-    options?: Options
+    options?: Options,
 ): Output {
     return compiler.transformSync(src, options);
 }
 
 export function transformFile(
     path: string,
-    options?: Options
+    options?: Options,
 ): Promise<Output> {
     return compiler.transformFile(path, options);
 }
@@ -575,8 +582,13 @@ export function transformFileSync(path: string, options?: Options): Output {
     return compiler.transformFileSync(path, options);
 }
 
+/**
+ * @deprecated The bundler (`spack`) was removed from `@swc/core`. This
+ * function is kept only so that existing imports and type checks do not
+ * break, and it always rejects. Use a dedicated bundler instead.
+ */
 export function bundle(
-    options?: BundleInput | string
+    options?: BundleInput | string,
 ): Promise<{ [name: string]: Output }> {
     return compiler.bundle(options);
 }
@@ -584,12 +596,16 @@ export function bundle(
 export async function minify(
     src: string | Buffer,
     opts?: JsMinifyOptions,
-    extras?: NapiMinifyExtra
+    extras?: NapiMinifyExtra,
 ): Promise<Output> {
     return compiler.minify(src, opts, extras);
 }
 
-export function minifySync(src: string | Buffer, opts?: JsMinifyOptions, extras?: NapiMinifyExtra): Output {
+export function minifySync(
+    src: string | Buffer,
+    opts?: JsMinifyOptions,
+    extras?: NapiMinifyExtra,
+): Output {
     return compiler.minifySync(src, opts, extras);
 }
 
