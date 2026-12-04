@@ -163,9 +163,7 @@ wasmer-wasix = { version = "0.601.0-rc.3", default-features = false }
 wasmtime     = { version = "36.0.20", default-features = false }
 
 
-cbor4ii         = { version = "1.2", default-features = false }
-foldhash        = { version = "0.2", default-features = false }
-precomputed-map = { version = "0.2", default-features = false }
+cbor4ii = { version = "1.2", default-features = false }
 
 [workspace.metadata.cargo-shear]
 # `serde` is used when #[ast_node] is expanded

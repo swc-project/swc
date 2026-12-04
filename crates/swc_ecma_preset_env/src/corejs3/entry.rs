@@ -1,47 +1,21 @@
-use std::{ops::Range, sync::Arc};
+use std::sync::Arc;
 
 use indexmap::IndexSet;
-use preset_env_base::{
-    version::{should_enable, Version},
-    Versions,
-};
+use preset_env_base::{version::Version, Versions};
 use rustc_hash::FxBuildHasher;
 use swc_atoms::atom;
 use swc_common::DUMMY_SP;
 use swc_ecma_ast::*;
 use swc_ecma_visit::VisitMut;
 
-use super::{compat::DATA as CORE_JS_COMPAT_DATA, data};
-use crate::util::{PooledStr, SwcFold};
-
-include!(concat!(env!("OUT_DIR"), "/corejs3_entries/lib.rs"));
-
-pub struct FeatureSet(Range<u32>);
-
-pub fn entries_get(name: &str) -> Option<FeatureSet> {
-    let index = ENTRY_INDEX.get(name)?;
-    ENTRY_VALUES_LIST.get(index).cloned().map(FeatureSet)
-}
-
-impl FeatureSet {
-    pub fn iter(&self) -> impl ExactSizeIterator<Item = &'static str> {
-        use precomputed_map::store::AccessSeq;
-
-        use crate::util::PooledStr;
-
-        self.0
-            .clone()
-            .map(|idx| EntryValuesStringId::index(idx as usize).unwrap())
-            .map(|id| PooledStr(id).as_str())
-    }
-}
+use super::data;
 
 #[derive(Debug)]
 pub struct Entry {
     is_any_target: bool,
     target: Arc<Versions>,
     corejs_version: Version,
-    pub imports: IndexSet<&'static str, FxBuildHasher>,
+    imports: IndexSet<u16, FxBuildHasher>,
     remove_regenerator: bool,
 }
 
@@ -56,6 +30,10 @@ impl Entry {
             imports: Default::default(),
             remove_regenerator,
         }
+    }
+
+    pub fn into_imports(self) -> IndexSet<&'static str, FxBuildHasher> {
+        self.imports.into_iter().map(data::module_name).collect()
     }
 
     /// Add imports.
@@ -73,19 +51,16 @@ impl Entry {
             return true;
         }
 
-        if let Some(features) = entries_get(src) {
-            self.imports.extend(features.iter().filter(|f| {
-                let feature = CORE_JS_COMPAT_DATA.get(*f);
-
+        if let Some(features) = data::entries_get(src) {
+            self.imports.extend(features.iter().copied().filter(|&id| {
                 if !*is_any_target {
-                    if let Some(feature) = feature {
-                        if !should_enable(target, feature, true) {
-                            return false;
-                        }
+                    let feature = data::compat_entries(id);
+                    if !feature.is_empty() && !data::should_enable(target, feature, true) {
+                        return false;
                     }
                 }
 
-                if let Some(version) = data::modules_by_version(f) {
+                if let Some(version) = data::module_version(id) {
                     return version <= *corejs_version;
                 }
 

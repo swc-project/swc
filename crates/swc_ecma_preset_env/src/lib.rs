@@ -447,7 +447,7 @@ impl Polyfills {
                         let mut v = corejs2::UsageVisitor::new(self.targets.clone());
                         m.visit_with(&mut v);
 
-                        v.required
+                        v.into_required()
                     }
                     Version { major: 3, .. } => {
                         let mut v = corejs3::UsageVisitor::new(
@@ -456,7 +456,7 @@ impl Polyfills {
                             self.corejs,
                         );
                         m.visit_with(&mut v);
-                        v.required
+                        v.into_required()
                     }
 
                     _ => unimplemented!("corejs version other than 2 / 3"),
@@ -479,7 +479,7 @@ impl Polyfills {
                     let mut v =
                         corejs3::Entry::new(self.targets.clone(), self.corejs, !self.regenerator);
                     m.visit_mut_with(&mut v);
-                    v.imports
+                    v.into_imports()
                 }
 
                 _ => unimplemented!("corejs version other than 2 / 3"),

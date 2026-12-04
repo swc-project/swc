@@ -1,50 +1,25 @@
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use preset_env_base::{version::should_enable, Versions};
+use preset_env_base::Versions;
 use rustc_hash::FxBuildHasher;
 use swc_atoms::Atom;
 use swc_ecma_ast::*;
 use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
-use self::builtin::BUILTINS;
 pub(crate) use self::entry::Entry;
 
-mod builtin;
 mod data;
 mod entry;
 
 pub(crate) struct UsageVisitor {
     is_any_target: bool,
     target: Arc<Versions>,
-    pub required: IndexSet<&'static str, FxBuildHasher>,
+    required: IndexSet<u8, FxBuildHasher>,
 }
 
 impl UsageVisitor {
     pub fn new(target: Arc<Versions>) -> Self {
-        //        let mut v = Self { required: Vec::new() };
-        //
-        //
-        //        let is_web_target = target
-        //            .iter()
-        //            .any(|(name, version)| name != "node" &&
-        // version.is_some());
-        //
-        //        println!(
-        //            "is_any_target={:?}\nis_web_target={:?}",
-        //            is_any_target, is_web_target
-        //        );
-        //
-        //        // Web default
-        //        if is_any_target || is_web_target {
-        //            v.add(&["web.timers", "web.immediate",
-        // "web.dom.iterable"]);        }
-        //        v
-
-        //if target.is_any_target() || target.node.is_none() {
-        //    v.add(&["web.timers", "web.immediate", "web.dom.iterable"]);
-        //}
-
         Self {
             is_any_target: target.is_any_target(),
             target,
@@ -52,21 +27,23 @@ impl UsageVisitor {
         }
     }
 
+    pub fn into_required(self) -> IndexSet<&'static str, FxBuildHasher> {
+        self.required.into_iter().map(data::module_name).collect()
+    }
+
     /// Add imports
-    fn add(&mut self, features: impl ExactSizeIterator<Item = &'static str>) {
+    fn add(&mut self, features: &[u8]) {
         let UsageVisitor {
             is_any_target,
             target,
             ..
         } = self;
 
-        self.required.extend(features.filter(|f| {
+        self.required.extend(features.iter().copied().filter(|&id| {
             if !*is_any_target {
-                if let Some(v) = BUILTINS.get(*f) {
-                    // Skip
-                    if !should_enable(target, v, true) {
-                        return false;
-                    }
+                let feature = data::compat_entries(id);
+                if !feature.is_empty() && !data::should_enable(target, feature, true) {
+                    return false;
                 }
             }
 
@@ -76,10 +53,8 @@ impl UsageVisitor {
 
     fn add_property_deps_inner(&mut self, obj: Option<&Atom>, prop: &Atom) {
         if let Some(obj) = obj {
-            if let Some(map) = data::static_properties_get(obj) {
-                if let Some(features) = map.get(prop) {
-                    self.add(features);
-                }
+            if let Some(features) = data::static_property_get(obj, prop) {
+                self.add(features);
             }
         }
 
@@ -241,7 +216,7 @@ impl Visit for UsageVisitor {
             _ => {}
         }
         if let Expr::Ident(obj) = &*node.obj {
-            if let Some(props) = data::static_properties_get(&obj.sym) {
+            if data::has_static_properties(&obj.sym) {
                 match &node.prop {
                     MemberProp::Computed(ComputedPropName { expr, .. }) => {
                         if let Expr::Lit(Lit::Str(Str { value, .. })) = &**expr {
@@ -254,7 +229,7 @@ impl Visit for UsageVisitor {
                     }
 
                     MemberProp::Ident(ref p) => {
-                        if let Some(imports) = props.get(&p.sym) {
+                        if let Some(imports) = data::static_property_get(&obj.sym, &p.sym) {
                             self.add(imports);
                         }
                     }
@@ -284,7 +259,7 @@ impl Visit for UsageVisitor {
                 }) if is_symbol_iterator(expr)),
             _ => false,
         } {
-            self.add(["web.dom.iterable"].iter().copied())
+            self.add(&[data::WEB_DOM_ITERABLE])
         }
     }
 
@@ -294,9 +269,7 @@ impl Visit for UsageVisitor {
         e.visit_children_with(self);
 
         match e.op {
-            op!("in") if is_symbol_iterator(&e.left) => {
-                self.add(["web.dom.iterable"].iter().copied())
-            }
+            op!("in") if is_symbol_iterator(&e.left) => self.add(&[data::WEB_DOM_ITERABLE]),
             _ => {}
         }
     }
@@ -307,7 +280,7 @@ impl Visit for UsageVisitor {
         e.visit_children_with(self);
 
         if e.delegate {
-            self.add(["web.dom.iterable"].iter().copied())
+            self.add(&[data::WEB_DOM_ITERABLE])
         }
     }
 }

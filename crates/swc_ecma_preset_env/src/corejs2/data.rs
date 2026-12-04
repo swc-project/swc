@@ -1,45 +1,62 @@
-use crate::util::{PooledStr, SwcFold};
+//! Compact static lookup tables for `core-js@2` compatibility and builtin
+//! definitions.
 
-include!(concat!(env!("OUT_DIR"), "/corejs2_data/lib.rs"));
+use preset_env_base::Versions;
 
-pub struct StaticProperty(&'static [(PooledStr, u32, u32)]);
+use crate::util::{binary_search_str, should_enable_compat};
 
-pub fn builtin_types_get(query: &str) -> Option<impl ExactSizeIterator<Item = &'static str>> {
-    let idx = BUILTIN_TYPES
-        .binary_search_by(|(k, ..)| k.as_str().cmp(query))
-        .ok()?;
-    let (_, start, end) = BUILTIN_TYPES[idx];
-    let iter = LIST_STORE[start as usize..end as usize]
-        .iter()
-        .map(|s| s.as_str());
-    Some(iter)
+include!(concat!(env!("OUT_DIR"), "/corejs2_data.rs"));
+
+#[inline]
+pub(super) fn module_name(id: u8) -> &'static str {
+    let idx = id as usize;
+    pool_str(MODULE_NAME_OFFS[idx], MODULE_NAME_LENS[idx])
 }
 
-pub fn instance_properties_get(query: &str) -> Option<impl ExactSizeIterator<Item = &'static str>> {
-    let idx = INSTANCE_KEYS.get(query)?;
-    let (start, end) = INSTANCE_PROPERTIES_VALUES[idx];
-    let iter = LIST_STORE[start as usize..end as usize]
-        .iter()
-        .map(|s| s.as_str());
-    Some(iter)
+#[inline]
+pub(super) fn compat_entries(id: u8) -> &'static [u16] {
+    let idx = id as usize;
+    let start = COMPAT_OFFSETS[idx] as usize;
+    let end = COMPAT_OFFSETS[idx + 1] as usize;
+    &COMPAT_ENTRIES[start..end]
 }
 
-pub fn static_properties_get(query: &str) -> Option<StaticProperty> {
-    let idx = STATIC_PROPERTIES
-        .binary_search_by(|(k, ..)| k.as_str().cmp(query))
-        .ok()?;
-    let (_, start, end) = STATIC_PROPERTIES[idx];
-    Some(StaticProperty(
-        &STATIC_PROPERTIES_STORE[start as usize..end as usize],
-    ))
+#[inline]
+pub(super) fn should_enable(target: &Versions, feature: &[u16], default: bool) -> bool {
+    should_enable_compat(target, feature, COMPAT_VERSIONS, default)
 }
 
-impl StaticProperty {
-    pub fn get(&self, query: &str) -> Option<impl ExactSizeIterator<Item = &'static str>> {
-        let &(_, start, end) = self.0.iter().find(|(k, ..)| k.as_str() == query)?;
-        let iter = LIST_STORE[start as usize..end as usize]
-            .iter()
-            .map(|s| s.as_str());
-        Some(iter)
-    }
+pub(super) fn builtin_types_get(query: &str) -> Option<&'static [u8]> {
+    let idx = binary_search_str(STR_POOL, BUILTIN_TYPE_OFFS, BUILTIN_TYPE_LENS, query)?;
+    let start = BUILTIN_TYPE_GSTARTS[idx] as usize;
+    let len = BUILTIN_TYPE_GLENS[idx] as usize;
+    Some(&LIST_STORE[start..start + len])
+}
+
+pub(super) fn instance_properties_get(query: &str) -> Option<&'static [u8]> {
+    let idx = binary_search_str(STR_POOL, INSTANCE_PROP_OFFS, INSTANCE_PROP_LENS, query)?;
+    let start = INSTANCE_PROP_GSTARTS[idx] as usize;
+    let len = INSTANCE_PROP_GLENS[idx] as usize;
+    Some(&LIST_STORE[start..start + len])
+}
+
+pub(super) fn static_property_get(obj: &str, prop: &str) -> Option<&'static [u8]> {
+    let outer_idx = binary_search_str(STR_POOL, STATIC_OUTER_OFFS, STATIC_OUTER_LENS, obj)?;
+    let o_start = STATIC_OUTER_STARTS[outer_idx] as usize;
+    let o_end = o_start + STATIC_OUTER_COUNTS[outer_idx] as usize;
+    let rel = binary_search_str(
+        STR_POOL,
+        &STATIC_PROP_OFFS[o_start..o_end],
+        &STATIC_PROP_LENS[o_start..o_end],
+        prop,
+    )?;
+    let idx = o_start + rel;
+    let l_start = STATIC_PROP_GSTARTS[idx] as usize;
+    let l_len = STATIC_PROP_GLENS[idx] as usize;
+    Some(&LIST_STORE[l_start..l_start + l_len])
+}
+
+#[inline]
+pub(super) fn has_static_properties(obj: &str) -> bool {
+    binary_search_str(STR_POOL, STATIC_OUTER_OFFS, STATIC_OUTER_LENS, obj).is_some()
 }
