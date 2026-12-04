@@ -9,8 +9,7 @@
     ],
     "main": "swc.linux-s390x-gnu.node",
     "files": [
-        "swc.linux-s390x-gnu.node",
-        "swc"
+        "swc.linux-s390x-gnu.node"
     ],
     "libc": [
         "glibc"

@@ -9,8 +9,7 @@
     ],
     "main": "minifier.linux-s390x-gnu.node",
     "files": [
-        "minifier.linux-s390x-gnu.node",
-        "swc"
+        "minifier.linux-s390x-gnu.node"
     ],
     "libc": [
         "glibc"

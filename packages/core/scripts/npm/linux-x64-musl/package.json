@@ -9,8 +9,7 @@
     ],
     "main": "swc.linux-x64-musl.node",
     "files": [
-        "swc.linux-x64-musl.node",
-        "swc"
+        "swc.linux-x64-musl.node"
     ],
     "libc": [
         "musl"

@@ -9,8 +9,7 @@
     ],
     "main": "swc.darwin-arm64.node",
     "files": [
-        "swc.darwin-arm64.node",
-        "swc"
+        "swc.darwin-arm64.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

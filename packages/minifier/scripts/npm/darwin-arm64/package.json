@@ -9,8 +9,7 @@
     ],
     "main": "minifier.darwin-arm64.node",
     "files": [
-        "minifier.darwin-arm64.node",
-        "swc"
+        "minifier.darwin-arm64.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

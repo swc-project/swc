@@ -9,8 +9,7 @@
     ],
     "main": "react-compiler.linux-arm-gnueabihf.node",
     "files": [
-        "react-compiler.linux-arm-gnueabihf.node",
-        "swc"
+        "react-compiler.linux-arm-gnueabihf.node"
     ],
     "description": "Super-fast alternative for terser",
     "keywords": [

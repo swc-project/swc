@@ -9,8 +9,7 @@
     ],
     "main": "minifier.linux-arm64-musl.node",
     "files": [
-        "minifier.linux-arm64-musl.node",
-        "swc"
+        "minifier.linux-arm64-musl.node"
     ],
     "libc": [
         "musl"

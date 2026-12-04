@@ -9,8 +9,7 @@
     ],
     "main": "react-compiler.linux-s390x-gnu.node",
     "files": [
-        "react-compiler.linux-s390x-gnu.node",
-        "swc"
+        "react-compiler.linux-s390x-gnu.node"
     ],
     "libc": [
         "glibc"
