@@ -7,6 +7,9 @@
 
 - **(publish)** Fix Linux Docker native builds ([#12870](https://github.com/swc-project/swc/issues/12870)) ([31ced5a](https://github.com/swc-project/swc/commit/31ced5ada48db9a6e7ba31213718456e0458716e))
 
+
+- **(publish)** Fix aarch64 musl linking with zig cc ([#12871](https://github.com/swc-project/swc/issues/12871)) ([b0a8ba1](https://github.com/swc-project/swc/commit/b0a8ba1f1844559501a7c96bb8716d5ebb4381c7))
+
 ## [swc_core@v85.2.1] - 2026-12-04
 
 ### Bug Fixes
@@ -2802,9 +2805,6 @@
 
 ### Bug Fixes
 
-
-
-- **(es/jsx)** Preserve whitespace before HTML entities ([#11521](https://github.com/swc-project/swc/issues/11521)) ([64be077](https://github.com/swc-project/swc/commit/64be077515ee15501b179ebe523fa68d2c29f905))
 
 
 - **(es/minifier)** Do not merge if statements with different local variable values ([#11518](https://github.com/swc-project/swc/issues/11518)) ([3e63627](https://github.com/swc-project/swc/commit/3e636273d4ba0563c9fa15736cfa4c57d80c943d))

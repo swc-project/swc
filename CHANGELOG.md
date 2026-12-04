@@ -277,6 +277,9 @@
 - **(publish)** Fix Linux Docker native builds ([#12870](https://github.com/swc-project/swc/issues/12870)) ([31ced5a](https://github.com/swc-project/swc/commit/31ced5ada48db9a6e7ba31213718456e0458716e))
 
 
+- **(publish)** Fix aarch64 musl linking with zig cc ([#12871](https://github.com/swc-project/swc/issues/12871)) ([b0a8ba1](https://github.com/swc-project/swc/commit/b0a8ba1f1844559501a7c96bb8716d5ebb4381c7))
+
+
 - Retry wasm-pack downloads in WASM tests ([#12732](https://github.com/swc-project/swc/issues/12732)) ([c8d37f1](https://github.com/swc-project/swc/commit/c8d37f173207e7f8d7e2bc029a10d9babe95ed44))
 
 
@@ -2257,9 +2260,6 @@
 
 
 - **(es/helpers)** Fix `_object_without_properties` crash on primitive values ([#11571](https://github.com/swc-project/swc/issues/11571)) ([4f35904](https://github.com/swc-project/swc/commit/4f35904ebfc7d924b75635af4166dd8e2b26c069))
-
-
-- **(es/jsx)** Preserve whitespace before HTML entities ([#11521](https://github.com/swc-project/swc/issues/11521)) ([64be077](https://github.com/swc-project/swc/commit/64be077515ee15501b179ebe523fa68d2c29f905))
 
 
 - **(es/minifier)** Do not merge if statements with different local variable values ([#11518](https://github.com/swc-project/swc/issues/11518)) ([3e63627](https://github.com/swc-project/swc/commit/3e636273d4ba0563c9fa15736cfa4c57d80c943d))
