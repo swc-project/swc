@@ -9,7 +9,7 @@ include       = ["Cargo.toml", "src/**/*.rs"]
 license       = { workspace = true }
 name          = "swc"
 repository    = { workspace = true }
-version       = "83.0.3"
+version       = "83.0.4"
 
 [lib]
 bench = false
@@ -101,7 +101,7 @@ swc_ecma_loader = { version = "29.0.1", path = "../swc_ecma_loader", features = 
   "node",
   "tsc",
 ] }
-swc_ecma_minifier = { version = "65.0.3", path = "../swc_ecma_minifier", default-features = false }
+swc_ecma_minifier = { version = "65.0.4", path = "../swc_ecma_minifier", default-features = false }
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
@@ -109,18 +109,18 @@ swc_ecma_preset_env = { version = "69.0.2", path = "../swc_ecma_preset_env", def
   "serde-impl",
 ] }
 swc_ecma_react_compiler = { version = "28.0.1", path = "../swc_ecma_react_compiler", optional = true }
-swc_ecma_transforms = { version = "66.0.1", path = "../swc_ecma_transforms", features = [
+swc_ecma_transforms = { version = "66.0.2", path = "../swc_ecma_transforms", features = [
   "compat",
   "optimization",
   "proposal",
   "react",
   "typescript",
 ] }
-swc_ecma_transforms_base = { version = "52.0.2", path = "../swc_ecma_transforms_base" }
-swc_ecma_transforms_compat = { version = "60.0.1", path = "../swc_ecma_transforms_compat", default-features = false }
+swc_ecma_transforms_base = { version = "52.0.3", path = "../swc_ecma_transforms_base" }
+swc_ecma_transforms_compat = { version = "60.0.2", path = "../swc_ecma_transforms_compat", default-features = false }
 swc_ecma_transforms_module = { version = "59.0.0", path = "../swc_ecma_transforms_module", optional = true }
-swc_ecma_transforms_optimization = { version = "55.0.1", path = "../swc_ecma_transforms_optimization", default-features = false }
-swc_ecma_utils = { version = "37.1.0", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_transforms_optimization = { version = "55.0.2", path = "../swc_ecma_transforms_optimization", default-features = false }
+swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 swc_error_reporters = { version = "30.1.0", path = "../swc_error_reporters", default-features = false }
 swc_node_comments = { version = "29.0.0", path = "../swc_node_comments", default-features = false }
@@ -165,10 +165,10 @@ swc_ecma_preset_env = { version = "69.0.2", path = "../swc_ecma_preset_env", fea
   "es3",
 ] }
 swc_ecma_testing = { version = "29.0.1", path = "../swc_ecma_testing", default-features = false }
-swc_ecma_transforms_base = { version = "52.0.2", path = "../swc_ecma_transforms_base", features = [
+swc_ecma_transforms_base = { version = "52.0.3", path = "../swc_ecma_transforms_base", features = [
   "inline-helpers",
 ] }
-swc_ecma_transforms_compat = { version = "60.0.1", path = "../swc_ecma_transforms_compat", features = [
+swc_ecma_transforms_compat = { version = "60.0.2", path = "../swc_ecma_transforms_compat", features = [
   "es3",
 ] }
 swc_ecma_transforms_testing = { version = "56.0.1", path = "../swc_ecma_transforms_testing" }

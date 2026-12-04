@@ -25,7 +25,7 @@ serde      = { workspace = true, features = ["derive"], optional = true }
 tracing    = { workspace = true, default-features = false }
 
 string_enum = { version = "2.0.0", path = "../string_enum", default-features = false }
-swc = { version = "83.0.3", path = "../swc", default-features = false }
+swc = { version = "83.0.4", path = "../swc", default-features = false }
 swc_atoms = { version = "11.0.0", path = "../swc_atoms", default-features = false }
 swc_bundler = { version = "59.0.1", path = "../swc_bundler", features = [
   "concurrent",
@@ -39,13 +39,13 @@ swc_ecma_loader = { version = "29.0.1", path = "../swc_ecma_loader", default-fea
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
-swc_ecma_transforms = { version = "66.0.1", path = "../swc_ecma_transforms", default-features = false }
-swc_ecma_utils = { version = "37.1.0", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_transforms = { version = "66.0.2", path = "../swc_ecma_transforms", default-features = false }
+swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
 swc_malloc = { version = "2.0.0", path = "../swc_malloc", default-features = false }
 
 [dev-dependencies]
 
-swc_ecma_transforms_base = { version = "52.0.2", path = "../swc_ecma_transforms_base", features = [
+swc_ecma_transforms_base = { version = "52.0.3", path = "../swc_ecma_transforms_base", features = [
   "inline-helpers",
 ] }
 testing = { version = "29.0.0", path = "../testing", default-features = false }

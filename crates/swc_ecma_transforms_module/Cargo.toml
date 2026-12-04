@@ -39,8 +39,8 @@ swc_ecma_loader = { version = "29.0.1", path = "../swc_ecma_loader", features = 
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
-swc_ecma_transforms_base = { version = "52.0.2", path = "../swc_ecma_transforms_base", default-features = false }
-swc_ecma_utils = { version = "37.1.0", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_transforms_base = { version = "52.0.3", path = "../swc_ecma_transforms_base", default-features = false }
+swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 
 [dev-dependencies]
@@ -52,7 +52,7 @@ swc_ecma_loader = { version = "29.0.1", path = "../swc_ecma_loader", features = 
   "node",
   "tsc",
 ] }
-swc_ecma_transforms_compat = { version = "60.0.1", path = "../swc_ecma_transforms_compat", default-features = false }
+swc_ecma_transforms_compat = { version = "60.0.2", path = "../swc_ecma_transforms_compat", default-features = false }
 swc_ecma_transforms_testing = { version = "56.0.1", path = "../swc_ecma_transforms_testing", default-features = false }
 swc_ecma_transforms_typescript = { version = "58.0.0", path = "../swc_ecma_transforms_typescript", default-features = false }
 testing = { version = "29.0.0", path = "../testing/", default-features = false }

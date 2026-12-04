@@ -31,10 +31,10 @@ swc_config                  = { version = "7.0.0", path = "../swc_config", defau
 swc_ecma_ast                = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_compat_common      = { version = "48.0.1", path = "../swc_ecma_compat_common", default-features = false }
 swc_ecma_transformer        = { version = "24.1.0", path = "../swc_ecma_transformer" }
-swc_ecma_transforms_base    = { version = "52.0.2", path = "../swc_ecma_transforms_base", default-features = false }
+swc_ecma_transforms_base    = { version = "52.0.3", path = "../swc_ecma_transforms_base", default-features = false }
 swc_ecma_transforms_classes = { version = "52.0.0", path = "../swc_ecma_transforms_classes", default-features = false }
 swc_ecma_transforms_macros  = { version = "2.0.0", path = "../swc_ecma_transforms_macros", default-features = false }
-swc_ecma_utils              = { version = "37.1.0", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_utils              = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit              = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 tracing                     = { workspace = true }
 

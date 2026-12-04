@@ -7,7 +7,7 @@ include       = ["Cargo.toml", "src/**/*.rs"]
 license       = { workspace = true }
 name          = "swc_ecma_transforms_base"
 repository    = { workspace = true }
-version       = "52.0.2"
+version       = "52.0.3"
 
 [lib]
 bench = false
@@ -38,7 +38,7 @@ swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", default-features 
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
-swc_ecma_utils = { version = "37.1.0", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 
 [dev-dependencies]
