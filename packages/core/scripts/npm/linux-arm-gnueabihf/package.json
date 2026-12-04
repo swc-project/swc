@@ -9,8 +9,7 @@
     ],
     "main": "swc.linux-arm-gnueabihf.node",
     "files": [
-        "swc.linux-arm-gnueabihf.node",
-        "swc"
+        "swc.linux-arm-gnueabihf.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

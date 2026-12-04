@@ -9,8 +9,7 @@
     ],
     "main": "react-compiler.linux-ppc64-gnu.node",
     "files": [
-        "react-compiler.linux-ppc64-gnu.node",
-        "swc"
+        "react-compiler.linux-ppc64-gnu.node"
     ],
     "libc": [
         "glibc"

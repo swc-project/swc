@@ -9,8 +9,7 @@
     ],
     "main": "minifier.linux-ppc64-gnu.node",
     "files": [
-        "minifier.linux-ppc64-gnu.node",
-        "swc"
+        "minifier.linux-ppc64-gnu.node"
     ],
     "libc": [
         "glibc"

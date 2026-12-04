@@ -9,8 +9,7 @@
     ],
     "main": "swc.win32-x64-msvc.node",
     "files": [
-        "swc.win32-x64-msvc.node",
-        "swc.exe"
+        "swc.win32-x64-msvc.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [
