@@ -185,16 +185,23 @@ impl InjectHelpers {
 
         for helper in generated::ALL {
             if required.contains(helper.name) {
+                // Share one marker across all top-level statements of a helper.
+                // A helper can declare a binding in one statement and use it in
+                // a later one (for example, `var _SuppressedError` in
+                // `_ts_dispose_resources`). The declaration and its uses must
+                // get the same syntax context, or hygiene renames only the
+                // declaration.
+                let mut marker = Marker {
+                    base,
+                    decls: Default::default(),
+                    decl_ctxt: SyntaxContext::empty().apply_mark(Mark::new()),
+                };
                 buf.extend(
                     generated::stmts(helper.name)
                         .iter()
                         .cloned()
                         .map(|mut stmt| {
-                            stmt.visit_mut_with(&mut Marker {
-                                base,
-                                decls: Default::default(),
-                                decl_ctxt: SyntaxContext::empty().apply_mark(Mark::new()),
-                            });
+                            stmt.visit_mut_with(&mut marker);
                             stmt
                         }),
                 );
