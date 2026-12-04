@@ -280,6 +280,9 @@
 - **(publish)** Fix aarch64 musl linking with zig cc ([#12871](https://github.com/swc-project/swc/issues/12871)) ([b0a8ba1](https://github.com/swc-project/swc/commit/b0a8ba1f1844559501a7c96bb8716d5ebb4381c7))
 
 
+- **(publish)** Remove CLI binaries from platform package files ([#12872](https://github.com/swc-project/swc/issues/12872)) ([da637c9](https://github.com/swc-project/swc/commit/da637c9ae087e9037e448903d6e398a1de02c378))
+
+
 - Retry wasm-pack downloads in WASM tests ([#12732](https://github.com/swc-project/swc/issues/12732)) ([c8d37f1](https://github.com/swc-project/swc/commit/c8d37f173207e7f8d7e2bc029a10d9babe95ed44))
 
 
@@ -2262,9 +2265,6 @@
 - **(es/helpers)** Fix `_object_without_properties` crash on primitive values ([#11571](https://github.com/swc-project/swc/issues/11571)) ([4f35904](https://github.com/swc-project/swc/commit/4f35904ebfc7d924b75635af4166dd8e2b26c069))
 
 
-- **(es/minifier)** Do not merge if statements with different local variable values ([#11518](https://github.com/swc-project/swc/issues/11518)) ([3e63627](https://github.com/swc-project/swc/commit/3e636273d4ba0563c9fa15736cfa4c57d80c943d))
-
-
 - **(es/minifier)** Prevent convert_tpl_to_str when there's emoji under es5 ([#11529](https://github.com/swc-project/swc/issues/11529)) ([ff6cf88](https://github.com/swc-project/swc/commit/ff6cf88c88497881839ccb40fa18d33225971203))
 
 
@@ -2293,9 +2293,6 @@
 
 ### Features
 
-
-
-- **(es/minifier)** Add `unsafe_hoist_static_method_alias` option ([#11493](https://github.com/swc-project/swc/issues/11493)) ([6e7dbe2](https://github.com/swc-project/swc/commit/6e7dbe234555f926f98d8714789b5cd4a5e65b3d))
 
 
 - **(es/minifier)** Remove unused args for IIFE ([#11536](https://github.com/swc-project/swc/issues/11536)) ([3cc286b](https://github.com/swc-project/swc/commit/3cc286b2f16489c8175faf5a72601c5be1376bdc))
