@@ -157,13 +157,18 @@ jobs:
             target: x86_64-unknown-linux-musl
             # musl build is slow, let's disable the LTO
             docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:lts-alpine@sha256:caac2d1b9194eada0c69e669e72763869701351d8957ab805cc45a43999d8be2
+            # The image ships Node.js 18 in /usr/local/bin, but @napi-rs/cli
+            # needs Node.js >=20.17 (`node:util` `styleText`). Use the Alpine
+            # Node.js package instead.
             build: >-
               set -e &&
               rm /etc/apk/repositories &&
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/main" >> /etc/apk/repositories &&
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/community" >> /etc/apk/repositories &&
               apk update &&
-              apk add --upgrade clang-static llvm-dev &&
+              apk add --upgrade clang-static llvm-dev nodejs &&
+              ln -sf /usr/bin/node /usr/local/bin/node &&
+              node --version &&
               export CARGO_PROFILE_RELEASE_LTO=false &&
               if [[ $PACKAGE == "core" ]]; then
                 RUSTFLAGS='-C target-feature=+sse2' cargo build --manifest-path ../../bindings/swc_cli/Cargo.toml --release --features plugin --target x86_64-unknown-linux-musl &&
@@ -252,7 +257,11 @@ jobs:
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/main" >> /etc/apk/repositories
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/community" >> /etc/apk/repositories
               apk update
-              apk add --upgrade clang-static llvm-dev zig
+              apk add --upgrade clang-static llvm-dev zig nodejs
+              # The image ships Node.js 18 in /usr/local/bin, but @napi-rs/cli
+              # needs Node.js >=20.17 (`node:util` `styleText`).
+              ln -sf /usr/bin/node /usr/local/bin/node
+              node --version
               cat > /usr/local/bin/aarch64-linux-musl-gcc <<'EOF'
               #!/usr/bin/env bash
               set -euo pipefail
@@ -408,7 +417,10 @@ jobs:
           BUILD_SCRIPT+=$'\nnode ../../scripts/native/finalize.mjs "$PACKAGE" "$TARGET" "../../target/native-reports/$PACKAGE-$TARGET.json"\n'
           export SOURCE_COMMIT="$(git rev-parse HEAD)"
           mkdir -p "$HOME/.cargo/git" "$HOME/.cargo/registry"
+          # Forward `CI` so `scripts/cargo/fix.mjs` skips local source fixes in
+          # the container, as it does on non-Docker runners.
           docker run --rm \
+            -e CI \
             -e SOURCE_COMMIT \
             -e BUILD_SCRIPT \
             -e TARGET \
