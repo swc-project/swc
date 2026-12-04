@@ -97,9 +97,15 @@ impl Scope {
 
     /// Copy `children.data.all` to `self.data.all`.
     pub(crate) fn prepare_renaming(&mut self) {
+        let mut child_len = 0;
         self.children.iter_mut().for_each(|child| {
             child.prepare_renaming();
 
+            child_len += child.data.all.len();
+        });
+
+        self.data.all.reserve(child_len);
+        self.children.iter().for_each(|child| {
             self.data.all.extend(child.data.all.iter().cloned());
             self.data
                 .reserved_output_symbols
