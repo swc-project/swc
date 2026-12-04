@@ -19,8 +19,8 @@ plugin = [
   "swc_core/plugin_transform_host_native",
   "swc_core/plugin_transform_host_native_filesystem_cache",
 ]
-swc_v1 = ["swc_core/bundler_node_v1"]
-swc_v2 = ["swc_core/bundler_node_v2"]
+swc_v1 = []
+swc_v2 = []
 
 # Internal flag for testing purpose only.
 __plugin_transform_vtest = [
@@ -34,16 +34,16 @@ __plugin_transform_vtest = [
 napi-build = { workspace = true, default-features = false }
 
 [dependencies]
-anyhow = { workspace = true, default-features = false }
-backtrace = { workspace = true, default-features = false }
-napi               = { workspace = true, features = ["napi3", "serde-json"] }
-napi-derive        = { workspace = true, features = ["type-def"] }
-par-core = { workspace = true, features = ["chili"], default-features = false }
-path-clean = { workspace = true, default-features = false }
-rustc-hash = { workspace = true, default-features = false }
-serde = { workspace = true, features = ["derive"], default-features = false }
-serde_json         = { workspace = true, features = ["unbounded_depth"] }
-tracing            = { workspace = true, features = ["release_max_level_info"] }
+anyhow      = { workspace = true, default-features = false }
+backtrace   = { workspace = true, default-features = false }
+napi        = { workspace = true, features = ["napi3", "serde-json"] }
+napi-derive = { workspace = true, features = ["type-def"] }
+par-core    = { workspace = true, features = ["chili"], default-features = false }
+path-clean  = { workspace = true, default-features = false }
+rustc-hash  = { workspace = true, default-features = false }
+serde       = { workspace = true, features = ["derive"], default-features = false }
+serde_json  = { workspace = true, features = ["unbounded_depth"] }
+tracing     = { workspace = true, features = ["release_max_level_info"] }
 
 swc_core = { path = "../../crates/swc_core", features = [
   "allocator_node",
@@ -52,7 +52,6 @@ swc_core = { path = "../../crates/swc_core", features = [
   "ecma_codegen",
   "ecma_ast_serde",
   "common_concurrent",
-  "bundler",
   "ecma_loader",
   "ecma_helpers_inline",
   "ecma_transforms",

@@ -17,7 +17,6 @@ features = [
   "quote",
   "utils",
   "ecma_transforms",
-  "bundler",
   "ecma_loader",
   "ecma_ast",
   "transform_common",
@@ -47,9 +46,6 @@ ecma_loader_parking_lot = ["swc_ecma_loader/parking_lot"]
 
 # swc_ecma_minifier/concurrent
 ecma_minifier_concurrent = ["swc_ecma_minifier/concurrent"]
-
-# swc_bundler/concurrent
-bundler_concurrent = ["swc_bundler/concurrent"]
 
 # configures specific memory allocator.
 # node.js binding should depend on this.
@@ -129,11 +125,6 @@ ecma_transforms_typescript = [
 
 ecma_react_compiler = ["swc_ecma_react_compiler"]
 
-
-# Enable swc_bundler
-bundler         = ["__bundler"]
-bundler_node_v1 = ["__bundler", "swc_node_bundler/swc_v1"]
-bundler_node_v2 = ["__bundler", "swc_node_bundler/swc_v2"]
 
 # Enable swc_ecma_loader
 ecma_loader      = ["__ecma_loader"]
@@ -320,7 +311,6 @@ __binding_macros = [
   "ecma_ast",
   "binding_macros",
 ]
-__bundler = ["swc_bundler"]
 __common = ["swc_common"]
 __css = []
 __ecma = ["swc_ecma_transforms_base"]
@@ -340,7 +330,6 @@ binding_macros = { optional = true, version = "83.0.0", path = "../binding_macro
 swc = { optional = true, version = "83.0.4", path = "../swc", default-features = false }
 swc_allocator = { version = "6.0.0", path = "../swc_allocator", default-features = false }
 swc_atoms = { optional = true, version = "11.0.0", path = "../swc_atoms", default-features = false }
-swc_bundler = { optional = true, version = "59.0.1", path = "../swc_bundler", default-features = false }
 swc_common = { optional = true, version = "28.0.0", path = "../swc_common", default-features = false }
 swc_config = { optional = true, version = "7.0.0", path = "../swc_config", default-features = false }
 swc_css_ast = { optional = true, version = "28.0.0", path = "../swc_css_ast", default-features = false }
@@ -374,7 +363,6 @@ swc_ecma_transforms_typescript = { optional = true, version = "58.0.0", path = "
 swc_ecma_utils = { optional = true, version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit = { optional = true, version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 swc_malloc = { optional = true, version = "2.0.0", path = "../swc_malloc", default-features = false }
-swc_node_bundler = { optional = true, version = "84.0.0", path = "../swc_node_bundler", default-features = false }
 swc_nodejs_common = { optional = true, version = "2.0.0", path = "../swc_nodejs_common", default-features = false }
 swc_plugin = { optional = true, version = "2.0.0", path = "../swc_plugin", default-features = false }
 swc_plugin_macro = { optional = true, version = "3.0.0", path = "../swc_plugin_macro", default-features = false }

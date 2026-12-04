@@ -142,12 +142,6 @@ export function classifyChanges({
     affectedPackageSet.has("binding_react_compiler_node") ||
     typesPackageChanged ||
     normalizedFiles.some((file) => file.startsWith("packages/react-compiler/"));
-  const integrationTest =
-    nodeTest ||
-    affectedPackageSet.has("swc_node_bundler") ||
-    normalizedFiles.some((file) =>
-      file.startsWith("crates/swc_node_bundler/tests/integration/")
-    );
 
   return {
     forceAll: runAll,
@@ -160,7 +154,6 @@ export function classifyChanges({
     wasmPackages,
     nodeTest,
     reactCompilerTest,
-    integrationTest,
     fullCargoTestMatrix:
       runAll || rustGlobalChanged || nodeSharedChanged || cargoTestInfraChanged,
   };

@@ -11,7 +11,6 @@ test("a root Cargo.lock change runs Rust, binding, deny, and cargo tests", () =>
   assert.equal(result.testWasm, true);
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.fullCargoTestMatrix, true);
 });
 
@@ -90,7 +89,6 @@ test("node and react compiler packages select their own binding jobs", () => {
   });
 
   assert.equal(nodeResult.nodeTest, true);
-  assert.equal(nodeResult.integrationTest, true);
   assert.equal(nodeResult.reactCompilerTest, false);
   assert.equal(reactResult.reactCompilerTest, true);
   assert.equal(reactResult.nodeTest, false);
@@ -103,7 +101,6 @@ test("shared types changes run all pnpm workspace dependents", () => {
 
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.testWasm, false);
 });
 
@@ -114,7 +111,6 @@ test("Cargo configuration changes run all Rust and binding checks", () => {
   assert.equal(result.testWasm, true);
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.fullCargoTestMatrix, true);
 });
 
@@ -125,7 +121,6 @@ test("submodule configuration changes run submodule consumers", () => {
   assert.equal(result.testWasm, true);
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.fullCargoTestMatrix, true);
 });
 
@@ -135,7 +130,6 @@ test("shared pnpm configuration runs all JavaScript and binding tests", () => {
   assert.equal(result.testWasm, true);
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.fullCargoTestMatrix, true);
   assert.equal(result.cargoDeny, false);
 });
@@ -146,7 +140,6 @@ test("workspace package manifests run pnpm-installing jobs", () => {
   assert.equal(result.testWasm, true);
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.fullCargoTestMatrix, true);
   assert.equal(result.cargoDeny, false);
 });
@@ -162,7 +155,6 @@ test("documentation-only changes do not select expensive jobs", () => {
   assert.equal(result.testWasm, false);
   assert.equal(result.nodeTest, false);
   assert.equal(result.reactCompilerTest, false);
-  assert.equal(result.integrationTest, false);
   assert.equal(result.fullCargoTestMatrix, false);
 });
 
@@ -177,7 +169,6 @@ test("CI detection infrastructure changes force a complete run", () => {
   assert.equal(result.testWasm, true);
   assert.equal(result.nodeTest, true);
   assert.equal(result.reactCompilerTest, true);
-  assert.equal(result.integrationTest, true);
   assert.equal(result.fullCargoTestMatrix, true);
 });
 
