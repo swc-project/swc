@@ -301,8 +301,30 @@ jobs:
                 exec zig ld.lld -m aarch64linux "${ld_args[@]}"
               fi
 
+              # Rust passes `-Wl,--fix-cortex-a53-843419` for aarch64 Linux targets,
+              # but `zig cc` rejects it as an unsupported linker arg. Remove it only
+              # here; the `zig ld.lld` path above accepts it. Without it, the
+              # linker does not patch code for Cortex-A53 erratum 843419, which
+              # is the same output as with Rust toolchains that did not pass it.
+              cc_args=()
+              for arg in "${args[@]}"; do
+                case "$arg" in
+                  -Wl,*--fix-cortex-a53-843419*)
+                    IFS="," read -r -a parts <<< "${arg#-Wl,}"
+                    kept=()
+                    for part in "${parts[@]}"; do
+                      [[ "$part" == "--fix-cortex-a53-843419" ]] || kept+=("$part")
+                    done
+                    if (( ${#kept[@]} > 0 )); then
+                      cc_args+=("-Wl,$(IFS=,; echo "${kept[*]}")")
+                    fi
+                    ;;
+                  *) cc_args+=("$arg") ;;
+                esac
+              done
+
               # Zig provides compiler-rt for this target, so drop GCC runtime flags.
-              exec zig cc -target aarch64-linux-musl "${args[@]}"
+              exec zig cc -target aarch64-linux-musl "${cc_args[@]}"
               EOF
               chmod +x /usr/local/bin/aarch64-linux-musl-gcc
               export JEMALLOC_SYS_WITH_LG_PAGE=16
