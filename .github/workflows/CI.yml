@@ -87,7 +87,6 @@ jobs:
       wasm_packages: ${{ steps.changes.outputs.wasm_packages }}
       node_test: ${{ steps.changes.outputs.node_test }}
       react_compiler_test: ${{ steps.changes.outputs.react_compiler_test }}
-      integration_test: ${{ steps.changes.outputs.integration_test }}
       full_cargo_test_matrix: ${{ steps.changes.outputs.full_cargo_test_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -403,12 +402,6 @@ jobs:
           target: wasm32-wasip1
           components: rustfmt
 
-      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
-        if: matrix.settings.crate != '__noop__' && matrix.settings.crate == 'swc_bundler'
-        with:
-          # The bundled fixtures use Deno 1 APIs, including the window global.
-          deno-version: v1.x
-
       - name: Install node dependencies
         if: matrix.settings.crate != '__noop__'
         shell: bash
@@ -652,101 +645,6 @@ jobs:
         run: |
           pnpm test
 
-  integration-test:
-    name: "Test with @swc/cli"
-    needs:
-      - detect-changes
-    if: needs.detect-changes.outputs.integration_test == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: ./.github/actions/setup-node
-        id: setup-node
-        with:
-          node-version: 24
-          install-dependencies: "false"
-
-      - name: Set platform name
-        run: |
-          export NODE_PLATFORM_NAME=$(node -e "console.log(require('os').platform())")
-          echo "PLATFORM_NAME=$NODE_PLATFORM_NAME" >> $GITHUB_ENV
-        shell: bash
-
-      - name: Install wasm-pack
-        run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
-
-      - name: Prepare
-        run: |
-          rustup target add wasm32-wasip1
-          corepack enable
-          pnpm install --frozen-lockfile
-          pnpm build:dev
-
-          # Avoid no space left on device, copyfile
-          cargo clean
-          (cd ./bindings && cargo clean)
-
-          npm install -g @swc/cli@0.1.56
-          npm link
-          npm install -g file:$PWD
-
-      - name: Save pnpm cache
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && steps.setup-node.outputs.pnpm-cache-hit != 'true'
-        with:
-          path: ${{ steps.setup-node.outputs.pnpm-store-path }}
-          key: ${{ steps.setup-node.outputs.pnpm-cache-primary-key }}
-
-      - name: Print info
-        run: |
-          npm list -g
-
-      - name: (swc) three.js
-        run: |
-          # mkdir -p tests/integration/three-js
-          # npm install -g qunit failonlyreporter
-
-          # Download three.js
-          # git clone --depth 1 https://github.com/mrdoob/three.js.git -b r117 tests/integration/three-js/repo
-
-          # TODO
-          # swc -C isModule=unknown -C test=\".*.js$\" -C module.type=commonjs --sync tests/integration/three-js/repo/ -d tests/integration/three-js/build/
-
-          # TODO
-          # (cd tests/integration/three-js/build/test && qunit -r failonlyreporter unit/three.source.unit.js)
-
-        # terser: contains with statement in test
-        # Rome.js: I forgot the cause, but it didn't work.
-        # jQuery: browser only (window.document is required)
-      - name: (swc) redux
-        run: |
-          # mkdir -p tests/integration/redux
-          # npm install -g qunit failonlyreporter
-
-          # Download
-          # git clone --depth 1 https://github.com/reduxjs/redux.git -b v4.1.0 tests/integration/redux/repo
-          # TODO
-          # swc --sync tests/integration/redux/repo/src/ -d tests/integration/redux/repo/lib/
-          # echo "module.exports=require('./index')" > tests/integration/redux/repo/lib/redux.js
-          # TODO
-          # swc --sync tests/integration/redux/repo/src/ -d tests/integration/redux/repo/test/
-          # TODO
-          # swc --sync tests/integration/redux/repo/test/ -d tests/integration/redux/repo/test/
-
-          # TODO
-          # (cd tests/integration/redux/repo && pnpm install)
-          # TODO
-          # (cd tests/integration/redux/repo && npx jest '.*.js' --modulePathIgnorePatterns 'typescript')
-      - name: (swcpack) example react app
-        run: |
-          export NODE_OPTIONS="--unhandled-rejections=warn"
-          (cd crates/swc_node_bundler/tests/integration/react && npm install && npx spack)
-
   done:
     needs:
       - contributor-policy
@@ -763,7 +661,6 @@ jobs:
       - cargo-test
       - node-test
       - react-compiler-test
-      - integration-test
     if: ${{ always() }}
     runs-on: ubuntu-latest
     name: Done

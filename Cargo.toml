@@ -42,7 +42,6 @@ codspeed-criterion-compat = { version = "6.0.0", default-features = true }
 compact_str = { version = "0.10.0", default-features = false }
 console_error_panic_hook = { version = "0.1.7", default-features = false }
 copyless = { version = "0.1.5", default-features = false }
-crc = { version = "3.0.0", default-features = false }
 criterion = { version = "0.8.0", default-features = false }
 dashmap = { version = "6.1.0", default-features = false }
 dialoguer = { version = "0.12.0", default-features = false }
@@ -82,7 +81,6 @@ napi-derive = { version = "3", default-features = false }
 new_debug_unreachable = { version = "1.0.6", default-features = false }
 nom = { version = "8.0.0", default-features = false }
 notify = "8.0.0"
-ntest = { version = "0.10.0", default-features = false }
 num-bigint = { version = "0.4.3", default-features = false }
 num_cpus = { version = "1.13.1", default-features = false }
 once_cell = { version = "1.19.0", features = ["std"], default-features = false }
@@ -112,7 +110,6 @@ relative-path = { version = "2.0.0", default-features = false, features = [
   "std",
   "alloc",
 ] }
-reqwest = { version = "0.13", default-features = false }
 rustc-hash = { version = "2", default-features = false }
 ryu-js = { version = "1.0.0", default-features = false }
 scoped-tls = { version = "1.0.1", default-features = false }
@@ -349,9 +346,6 @@ opt-level = "s"
 opt-level = "s"
 
 [profile.release.package.miette]
-opt-level = "s"
-
-[profile.release.package.swc_bundler]
 opt-level = "s"
 
 [profile.release.package.swc_ecma_compat_es3]

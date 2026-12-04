@@ -57,7 +57,6 @@ function printOutputs(outputs) {
     wasm_packages: outputs.wasmPackages,
     node_test: outputs.nodeTest,
     react_compiler_test: outputs.reactCompilerTest,
-    integration_test: outputs.integrationTest,
     full_cargo_test_matrix: outputs.fullCargoTestMatrix,
   };
 
