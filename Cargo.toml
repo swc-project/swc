@@ -85,8 +85,8 @@ num-bigint = { version = "0.4.3", default-features = false }
 num_cpus = { version = "1.13.1", default-features = false }
 once_cell = { version = "1.19.0", features = ["std"], default-features = false }
 owo-colors = { version = "4.2.1", default-features = false }
-par-core = { version = "2.0.0", default-features = false }
-par-iter = { version = "2.0.0", default-features = false }
+par-core = { version = "2.1.0", default-features = false }
+par-iter = { version = "2.0.1", default-features = false }
 parking_lot = { version = "0.12.1", default-features = false }
 path-absolutize = { version = "4.0.0", default-features = false }
 path-clean = { version = "1.0", default-features = false }
