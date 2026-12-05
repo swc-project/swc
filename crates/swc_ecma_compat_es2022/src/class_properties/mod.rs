@@ -539,6 +539,9 @@ impl ClassProperties {
         let mut used_names = Vec::new();
         let mut used_key_names = Vec::new();
         let mut super_ident = None;
+        // Set when a computed key is moved out of the class body and is now
+        // evaluated before the class.
+        let mut has_hoisted_key = false;
 
         let should_visit_private = has_private_bindings || contains_private_name(&class.body);
 
@@ -591,6 +594,7 @@ impl ClassProperties {
                                 class_name: &class_ident,
                             });
                             let ident = alias_ident_for(&expr, "tmp");
+                            has_hoisted_key = true;
                             // Handle computed property
                             lets.push(VarDeclarator {
                                 span: DUMMY_SP,
@@ -645,6 +649,7 @@ impl ClassProperties {
                                 alias_if_required(&key.expr, "_ref")
                             };
                             if aliased {
+                                has_hoisted_key = true;
                                 // Handle computed property
                                 lets.push(VarDeclarator {
                                     span: DUMMY_SP,
@@ -998,6 +1003,12 @@ impl ClassProperties {
             }
         }
 
+        if has_hoisted_key {
+            if let Some(super_class) = &mut class.super_class {
+                hoist_super_class(super_class, &class_ident, &mut lets);
+            }
+        }
+
         let constructor =
             self.process_constructor(class.span, constructor, has_super, constructor_inits);
         if let Some(c) = constructor {
@@ -1102,6 +1113,41 @@ impl ClassProperties {
             None
         }
     }
+}
+
+/// Moves the evaluation of the superclass expression before the computed keys
+/// that were moved out of the class body.
+///
+/// The superclass expression is evaluated before any computed key of the
+/// class. The hoisted keys are declared before the class, so the superclass is
+/// stored in a variable that is declared before them.
+///
+/// An identifier is not moved, because it reads only a binding.
+fn hoist_super_class(
+    super_class: &mut Box<Expr>,
+    class_ident: &Ident,
+    lets: &mut Vec<VarDeclarator>,
+) {
+    if matches!(&**super_class, Expr::Ident(..) | Expr::Lit(..)) {
+        return;
+    }
+
+    // The class binding is in TDZ while the heritage is evaluated.
+    super_class.visit_mut_with(&mut ClassNameTdzFolder {
+        class_name: class_ident,
+    });
+
+    let ident = alias_ident_for(super_class, "_super");
+    lets.insert(
+        0,
+        VarDeclarator {
+            span: DUMMY_SP,
+            name: ident.clone().into(),
+            init: Some(super_class.take()),
+            definite: false,
+        },
+    );
+    **super_class = ident.into();
 }
 
 fn contains_private_name<N>(node: &N) -> bool
