@@ -1289,7 +1289,7 @@ fn hoist_super_class(
 ) {
     if matches!(&**super_class, Expr::Ident(..) | Expr::Lit(..))
         || IdentUsageFinder::find(class_ident, &**super_class)
-        || class_expr_name.is_some_and(|name| contains_ident_sym(&**super_class, &name.sym))
+        || class_expr_name.is_some_and(|name| contains_ident_sym(super_class, &name.sym))
     {
         return;
     }
