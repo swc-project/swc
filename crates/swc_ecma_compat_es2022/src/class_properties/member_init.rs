@@ -183,11 +183,22 @@ impl MemberInitRecord {
 
     /// Creates the statements that initialize the static members.
     ///
-    /// `storage_kind` is the kind of the declarations that store static
-    /// private names. Use [`VarDeclKind::Let`] when the class can be evaluated
-    /// more than once in one function scope, so that each evaluation gets its
-    /// own storage.
-    pub fn into_init_static(self, class_ident: Ident, storage_kind: VarDeclKind) -> Vec<Stmt> {
+    /// The descriptors of static private names are stored in variables. By
+    /// default, the statements declare them with `var`.
+    ///
+    /// Pass `loop_storage` when the class can be evaluated more than once in
+    /// one function scope, so that each evaluation gets its own storage. Then
+    /// the variables are pushed to `loop_storage` without an initializer, to be
+    /// declared with `let` before the class, and the statements only assign
+    /// the descriptors. A `let` declaration at the place of the static
+    /// initializer would put the variable in TDZ while earlier static
+    /// initializers run, which changes the `TypeError` of an access to an
+    /// uninitialized private name into a `ReferenceError`.
+    pub fn into_init_static(
+        self,
+        class_ident: Ident,
+        mut loop_storage: Option<&mut Vec<VarDeclarator>>,
+    ) -> Vec<Stmt> {
         let mut normal_init = Vec::new();
         let mut value_init = Vec::new();
 
@@ -242,18 +253,12 @@ impl MemberInitRecord {
                         }
                         .into()
                     } else {
-                        VarDecl {
+                        private_storage(
                             span,
-                            kind: storage_kind,
-                            decls: vec![VarDeclarator {
-                                span,
-                                name: name.into(),
-                                init: Some(Expr::Object(get_value_desc(value)).into()),
-                                definite: false,
-                            }],
-                            ..Default::default()
-                        }
-                        .into()
+                            name,
+                            get_value_desc(value),
+                            loop_storage.as_deref_mut(),
+                        )
                     })
                 }
                 MemberInit::PrivAccessor(PrivAccessor {
@@ -278,18 +283,12 @@ impl MemberInitRecord {
                     }
                     .into()
                 } else {
-                    VarDecl {
+                    private_storage(
                         span,
-                        kind: storage_kind,
-                        decls: vec![VarDeclarator {
-                            span,
-                            name: name.into(),
-                            init: Some(Expr::Object(get_accessor_desc(getter, setter)).into()),
-                            definite: false,
-                        }],
-                        ..Default::default()
-                    }
-                    .into()
+                        name,
+                        get_accessor_desc(getter, setter),
+                        loop_storage.as_deref_mut(),
+                    )
                 }),
                 MemberInit::PrivMethod(PrivMethod {
                     span,
@@ -383,4 +382,48 @@ fn obj_def_prop() -> Callee {
     quote_ident!("Object")
         .make_member(quote_ident!("defineProperty"))
         .as_callee()
+}
+
+/// Creates the statement that stores the descriptor of a static private name.
+///
+/// See [`MemberInitRecord::into_init_static`] for `loop_storage`.
+fn private_storage(
+    span: Span,
+    name: Ident,
+    desc: ObjectLit,
+    loop_storage: Option<&mut Vec<VarDeclarator>>,
+) -> Stmt {
+    match loop_storage {
+        Some(lets) => {
+            lets.push(VarDeclarator {
+                span,
+                name: name.clone().into(),
+                init: None,
+                definite: false,
+            });
+            ExprStmt {
+                span,
+                expr: AssignExpr {
+                    span,
+                    op: op!("="),
+                    left: name.into(),
+                    right: desc.into(),
+                }
+                .into(),
+            }
+            .into()
+        }
+        None => VarDecl {
+            span,
+            kind: VarDeclKind::Var,
+            decls: vec![VarDeclarator {
+                span,
+                name: name.into(),
+                init: Some(Expr::Object(desc).into()),
+                definite: false,
+            }],
+            ..Default::default()
+        }
+        .into(),
+    }
 }

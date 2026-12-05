@@ -1150,12 +1150,8 @@ impl ClassProperties {
             ));
         }
 
-        let storage_kind = if self.in_loop {
-            VarDeclKind::Let
-        } else {
-            VarDeclKind::Var
-        };
-        let mut extra_stmts = extra_inits.into_init_static(class_ident.clone(), storage_kind);
+        let mut extra_stmts =
+            extra_inits.into_init_static(class_ident.clone(), self.in_loop.then_some(&mut lets));
 
         extra_stmts.extend(private_method_fn_decls);
 
