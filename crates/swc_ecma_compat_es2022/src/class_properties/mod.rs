@@ -13,7 +13,7 @@ use swc_ecma_transforms_macros::fast_path;
 use swc_ecma_utils::{
     alias_ident_for, alias_if_required, constructor::inject_after_super,
     default_constructor_with_span, is_literal, prepend_stmt, private_ident, quote_ident,
-    replace_ident, ExprFactory, ModuleItemLike, StmtLike,
+    replace_ident, ExprFactory, IdentUsageFinder, ModuleItemLike, StmtLike,
 };
 use swc_ecma_visit::{
     noop_visit_mut_type, noop_visit_type, visit_mut_pass, Visit, VisitMut, VisitMutWith, VisitWith,
@@ -1249,19 +1249,25 @@ impl ClassProperties {
 /// stored in a variable that is declared before them.
 ///
 /// An identifier is not moved, because it reads only a binding.
+///
+/// # Known limitation
+///
+/// A superclass expression that refers to the class binding is not moved,
+/// and is still evaluated after the hoisted keys. Out of the class, the
+/// reference would read another binding: a callback such as
+/// `class C extends base(() => C)` can read `C` after the class is
+/// initialized, and the name of a class expression is not in scope before
+/// the class.
 fn hoist_super_class(
     super_class: &mut Box<Expr>,
     class_ident: &Ident,
     lets: &mut Vec<VarDeclarator>,
 ) {
-    if matches!(&**super_class, Expr::Ident(..) | Expr::Lit(..)) {
+    if matches!(&**super_class, Expr::Ident(..) | Expr::Lit(..))
+        || IdentUsageFinder::find(class_ident, &**super_class)
+    {
         return;
     }
-
-    // The class binding is in TDZ while the heritage is evaluated.
-    super_class.visit_mut_with(&mut ClassNameTdzFolder {
-        class_name: class_ident,
-    });
 
     let ident = alias_ident_for(super_class, "_super");
 
