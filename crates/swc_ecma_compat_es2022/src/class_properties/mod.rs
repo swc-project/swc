@@ -427,14 +427,19 @@ impl ClassProperties {
 
     /// Adds a declaration of a variable that stores a value of one evaluation
     /// of a class, for example the storage of a private name.
+    ///
+    /// In a loop, the declaration is pushed to `storage_lets`. These
+    /// declarations are put before all other declarations in `lets`, because
+    /// a hoisted computed key can use the storage (for example `[#x in obj]`).
+    /// Their initializers have no side effects, so the move is safe.
     fn push_class_storage(
         &self,
         vars: &mut Vec<VarDeclarator>,
-        lets: &mut Vec<VarDeclarator>,
+        storage_lets: &mut Vec<VarDeclarator>,
         decl: VarDeclarator,
     ) {
         if self.in_loop {
-            lets.push(decl);
+            storage_lets.push(decl);
         } else {
             vars.push(decl);
         }
@@ -641,6 +646,8 @@ impl ClassProperties {
         let mut constructor_inits = MemberInitRecord::new(self.c);
         let mut vars = Vec::new();
         let mut lets = Vec::new();
+        // See `push_class_storage`.
+        let mut storage_lets = Vec::new();
         let mut extra_inits = MemberInitRecord::new(self.c);
         let mut private_method_fn_decls = Vec::new();
         let mut members = Vec::new();
@@ -792,7 +799,7 @@ impl ClassProperties {
                             if aliased {
                                 self.push_class_storage(
                                     &mut vars,
-                                    &mut lets,
+                                    &mut storage_lets,
                                     VarDeclarator {
                                         span: DUMMY_SP,
                                         name: ident.clone().into(),
@@ -901,7 +908,7 @@ impl ClassProperties {
                     if self.c.private_as_properties {
                         self.push_class_storage(
                             &mut vars,
-                            &mut lets,
+                            &mut storage_lets,
                             VarDeclarator {
                                 span: DUMMY_SP,
                                 definite: false,
@@ -920,7 +927,7 @@ impl ClassProperties {
                     } else if !prop.is_static {
                         self.push_class_storage(
                             &mut vars,
-                            &mut lets,
+                            &mut storage_lets,
                             VarDeclarator {
                                 span: DUMMY_SP,
                                 definite: false,
@@ -1061,7 +1068,7 @@ impl ClassProperties {
                         let span = PURE_SP;
                         self.push_class_storage(
                             &mut vars,
-                            &mut lets,
+                            &mut storage_lets,
                             VarDeclarator {
                                 span: DUMMY_SP,
                                 definite: false,
@@ -1133,6 +1140,7 @@ impl ClassProperties {
                 hoist_super_class(super_class, &class_ident, &mut lets);
             }
         }
+        lets.splice(0..0, storage_lets);
 
         let constructor =
             self.process_constructor(class.span, constructor, has_super, constructor_inits);
@@ -1270,22 +1278,19 @@ fn hoist_super_class(
     }
 
     let ident = alias_ident_for(super_class, "_super");
-
-    // The superclass expression can assign to a binding in `lets`, for
-    // example `_ref = base()` when static fields use `super`. In a loop, the
-    // bindings in `lets` are declared with `let`, so that binding must be
-    // declared before the assignment runs. A declarator without an
-    // initializer has no effect at run time, so it is moved first.
-    let (mut new_lets, inits): (Vec<_>, Vec<_>) =
-        lets.drain(..).partition(|decl| decl.init.is_none());
-    new_lets.push(VarDeclarator {
-        span: DUMMY_SP,
-        name: ident.clone().into(),
-        init: Some(super_class.take()),
-        definite: false,
-    });
-    new_lets.extend(inits);
-    *lets = new_lets;
+    // The superclass expression can assign to a storage binding, for example
+    // `_ref = base()` when static fields use `super`. In a loop, the caller
+    // puts the storage declarations before `lets`, so the binding is
+    // declared before the assignment runs.
+    lets.insert(
+        0,
+        VarDeclarator {
+            span: DUMMY_SP,
+            name: ident.clone().into(),
+            init: Some(super_class.take()),
+            definite: false,
+        },
+    );
 
     **super_class = ident.into();
 }
