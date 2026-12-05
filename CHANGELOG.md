@@ -277,6 +277,9 @@
 
 - **(cli)** Wait for rebuilt output in watch source map test ([#12805](https://github.com/swc-project/swc/issues/12805)) ([0057ead](https://github.com/swc-project/swc/commit/0057ead404130597605ac1ecfb3763fc710a431d))
 
+
+- **(core)** Run the regexp modifiers test only where Node.js supports them ([#12876](https://github.com/swc-project/swc/issues/12876)) ([927dc9d](https://github.com/swc-project/swc/commit/927dc9d3c872f3fe7b8e521205607ad5d074b8bf))
+
 ### Ci
 
 
@@ -2278,9 +2281,6 @@
 - **(es/minifier)** Inline side-effect-free default params ([#11564](https://github.com/swc-project/swc/issues/11564)) ([1babda7](https://github.com/swc-project/swc/commit/1babda721a42de7a85cd0da6f6231f9a67c54bfa))
 
 
-- **(es/parser)** Fix generic arrow function in TSX mode ([#11549](https://github.com/swc-project/swc/issues/11549)) ([366a16b](https://github.com/swc-project/swc/commit/366a16b4a469d61ca816ec8187d3d476a57860d7))
-
-
 - **(es/react)** Preserve first-line leading whitespace with entities ([#11568](https://github.com/swc-project/swc/issues/11568)) ([fc62617](https://github.com/swc-project/swc/commit/fc62617f31707bb464dc167d3317dcc705aecd4c))
 
 
@@ -2291,18 +2291,6 @@
 
 
 - **(agents)** Clarify sandbox escalation for progress ([#11574](https://github.com/swc-project/swc/issues/11574)) ([cb31d0d](https://github.com/swc-project/swc/commit/cb31d0da37b35858986ba63e0dab300555f8ec82))
-
-### Features
-
-
-
-- **(es/minifier)** Remove unused args for IIFE ([#11536](https://github.com/swc-project/swc/issues/11536)) ([3cc286b](https://github.com/swc-project/swc/commit/3cc286b2f16489c8175faf5a72601c5be1376bdc))
-
-### Refactor
-
-
-
-- **(es/typescript)** Precompute namespace import-equals usage in semantic pass ([#11534](https://github.com/swc-project/swc/issues/11534)) ([b7e87c7](https://github.com/swc-project/swc/commit/b7e87c7b951cb8f62d6b22a5cfa2105310a91ccc))
 
 ### Testing
 
