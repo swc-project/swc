@@ -181,7 +181,13 @@ impl MemberInitRecord {
         normal_init
     }
 
-    pub fn into_init_static(self, class_ident: Ident) -> Vec<Stmt> {
+    /// Creates the statements that initialize the static members.
+    ///
+    /// `storage_kind` is the kind of the declarations that store static
+    /// private names. Use [`VarDeclKind::Let`] when the class can be evaluated
+    /// more than once in one function scope, so that each evaluation gets its
+    /// own storage.
+    pub fn into_init_static(self, class_ident: Ident, storage_kind: VarDeclKind) -> Vec<Stmt> {
         let mut normal_init = Vec::new();
         let mut value_init = Vec::new();
 
@@ -238,7 +244,7 @@ impl MemberInitRecord {
                     } else {
                         VarDecl {
                             span,
-                            kind: VarDeclKind::Var,
+                            kind: storage_kind,
                             decls: vec![VarDeclarator {
                                 span,
                                 name: name.into(),
@@ -274,7 +280,7 @@ impl MemberInitRecord {
                 } else {
                     VarDecl {
                         span,
-                        kind: VarDeclKind::Var,
+                        kind: storage_kind,
                         decls: vec![VarDeclarator {
                             span,
                             name: name.into(),
