@@ -1,47 +1,25 @@
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use preset_env_base::version::{should_enable, Version};
+use preset_env_base::version::Version;
 use rustc_hash::FxBuildHasher;
 use swc_atoms::Atom;
 use swc_ecma_ast::*;
 use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
-use super::{
-    builtin::{self, CoreJSPolyfillDescriptor},
-    data,
-};
-use crate::{corejs3::compat::DATA as CORE_JS_COMPAT_DATA, Versions};
+use super::data;
+use crate::Versions;
 
 pub(crate) struct UsageVisitor {
     shipped_proposals: bool,
     is_any_target: bool,
     target: Arc<Versions>,
     corejs_version: Version,
-    pub required: IndexSet<&'static str, FxBuildHasher>,
+    required: IndexSet<u16, FxBuildHasher>,
 }
 
 impl UsageVisitor {
     pub fn new(target: Arc<Versions>, shipped_proposals: bool, corejs_version: Version) -> Self {
-        //        let mut v = Self { required: Vec::new() };
-        //
-        //
-        //        let is_web_target = target
-        //            .iter()
-        //            .any(|(name, version)| name != "node" &&
-        // version.is_some());
-        //
-        //        println!(
-        //            "is_any_target={:?}\nis_web_target={:?}",
-        //            is_any_target, is_web_target
-        //        );
-        //
-        //        // Web default
-        //        if is_any_target || is_web_target {
-        //            v.add(&["web.timers", "web.immediate",
-        // "web.dom.iterable"]);        }
-        //        v
-
         Self {
             shipped_proposals,
             is_any_target: target.is_any_target(),
@@ -51,16 +29,12 @@ impl UsageVisitor {
         }
     }
 
-    fn add(&mut self, desc: &CoreJSPolyfillDescriptor) {
-        let deps = desc.global();
-
-        // TODO: Exclude based on object
-
-        self.may_inject_global(deps)
+    pub fn into_required(self) -> IndexSet<&'static str, FxBuildHasher> {
+        self.required.into_iter().map(data::module_name).collect()
     }
 
     /// Add imports
-    fn may_inject_global(&mut self, features: impl ExactSizeIterator<Item = &'static str>) {
+    fn may_inject_global(&mut self, features: &[u16]) {
         let UsageVisitor {
             shipped_proposals,
             is_any_target,
@@ -69,28 +43,25 @@ impl UsageVisitor {
             ..
         } = self;
 
-        for f in features {
-            if !*shipped_proposals && f.starts_with("esnext.") {
+        for &id in features {
+            if !*shipped_proposals && data::module_name(id).starts_with("esnext.") {
                 continue;
             }
 
-            let feature = CORE_JS_COMPAT_DATA.get(f);
-
             if !*is_any_target {
-                if let Some(feature) = feature {
-                    if !should_enable(target, feature, true) {
-                        continue;
-                    }
+                let feature = data::compat_entries(id);
+                if !feature.is_empty() && !data::should_enable(target, feature, true) {
+                    continue;
                 }
             }
 
-            if let Some(version) = data::modules_by_version(f) {
+            if let Some(version) = data::module_version(id) {
                 if version > *corejs_version {
                     if *shipped_proposals {
-                        if let Some(esnext_module) = data::esnext_fallback(f) {
-                            if let Some(esnext_version) = data::modules_by_version(esnext_module) {
+                        if let Some(esnext_id) = data::esnext_fallback(id) {
+                            if let Some(esnext_version) = data::module_version(esnext_id) {
                                 if esnext_version <= *corejs_version {
-                                    self.required.insert(esnext_module);
+                                    self.required.insert(esnext_id);
                                 }
                             }
                         }
@@ -99,13 +70,13 @@ impl UsageVisitor {
                 }
             }
 
-            self.required.insert(f);
+            self.required.insert(id);
         }
     }
 
     fn add_builtin(&mut self, built_in: &str) {
-        if let Some(features) = builtin::builtin_types_get(built_in) {
-            self.add(&features);
+        if let Some(features) = data::builtin_types_get(built_in) {
+            self.may_inject_global(features);
         }
     }
 
@@ -127,16 +98,14 @@ impl UsageVisitor {
                 self.add_builtin(prop);
             }
 
-            if let Some(map) = builtin::static_properties_get(obj) {
-                if let Some(features) = map.get(prop) {
-                    self.add(&features);
-                    return;
-                }
+            if let Some(features) = data::static_property_get(obj, prop) {
+                self.may_inject_global(features);
+                return;
             }
         }
 
-        if let Some(features) = builtin::instance_properties_get(prop) {
-            self.add(&features);
+        if let Some(features) = data::instance_properties_get(prop) {
+            self.may_inject_global(features);
         }
     }
 
@@ -169,7 +138,7 @@ impl Visit for UsageVisitor {
     fn visit_array_pat(&mut self, p: &ArrayPat) {
         p.visit_children_with(self);
 
-        self.may_inject_global(builtin::common_iterators())
+        self.may_inject_global(data::common_iterators())
     }
 
     fn visit_assign_expr(&mut self, e: &AssignExpr) {
@@ -199,7 +168,7 @@ impl Visit for UsageVisitor {
         e.visit_children_with(self);
 
         if let Callee::Import(_) = &e.callee {
-            self.may_inject_global(builtin::promise_dependencies())
+            self.may_inject_global(data::promise_dependencies())
         }
     }
 
@@ -215,7 +184,7 @@ impl Visit for UsageVisitor {
     fn visit_expr_or_spread(&mut self, e: &ExprOrSpread) {
         e.visit_children_with(self);
         if e.spread.is_some() {
-            self.may_inject_global(builtin::common_iterators())
+            self.may_inject_global(data::common_iterators())
         }
     }
 
@@ -223,14 +192,14 @@ impl Visit for UsageVisitor {
     fn visit_for_of_stmt(&mut self, s: &ForOfStmt) {
         s.visit_children_with(self);
 
-        self.may_inject_global(builtin::common_iterators())
+        self.may_inject_global(data::common_iterators())
     }
 
     fn visit_function(&mut self, f: &Function) {
         f.visit_children_with(self);
 
         if f.is_async {
-            self.may_inject_global(builtin::promise_dependencies())
+            self.may_inject_global(data::promise_dependencies())
         }
     }
 
@@ -274,7 +243,7 @@ impl Visit for UsageVisitor {
         e.visit_children_with(self);
 
         if e.delegate {
-            self.may_inject_global(builtin::common_iterators())
+            self.may_inject_global(data::common_iterators())
         }
     }
 }
