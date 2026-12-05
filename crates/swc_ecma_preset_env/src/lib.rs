@@ -766,6 +766,18 @@ impl Caniuse for FeatureConfig {
             return false;
         }
 
+        // `es2022::class_properties` lowers both class fields and private
+        // methods/accessors. A target can support class fields natively while
+        // still needing private methods lowered (for example, Chrome 74-83 or
+        // Safari 14.1). Thus `class_properties` is also required when
+        // `Feature::PrivateMethods` is not supported.
+        //
+        // An explicit `exclude` of `transform-class-properties` is still
+        // respected above.
+        if feature == Feature::ClassProperties && !self.caniuse(Feature::PrivateMethods) {
+            return false;
+        }
+
         // If browserslist returned empty (unknown browser version), assume all
         // features are supported (like Babel does). This handles cases like
         // "Chrome > 130" where the version is newer than the browserslist
@@ -828,6 +840,7 @@ impl Caniuse for EsVersion {
 
             // ES2022
             Feature::ClassProperties
+            | Feature::PrivateMethods
             | Feature::ClassStaticBlock
             | Feature::PrivatePropertyInObject => *self >= EsVersion::Es2022,
 
