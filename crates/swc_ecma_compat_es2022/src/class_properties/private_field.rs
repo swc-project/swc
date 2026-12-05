@@ -29,10 +29,6 @@ impl PrivateRecord {
         PrivateRecord(Vec::new())
     }
 
-    pub fn curr_class(&self) -> &Ident {
-        &self.0.last().unwrap().class_name
-    }
-
     pub fn cur_mark(&self) -> Mark {
         self.0.last().unwrap().mark
     }
@@ -108,20 +104,9 @@ impl VisitMut for BrandCheckHandler<'_> {
                 right,
             }) if left.is_private_name() => {
                 let n = left.as_private_name().unwrap();
-                if let Expr::Ident(right) = &**right {
-                    let curr_class = self.private.curr_class();
-                    if curr_class.sym == right.sym && curr_class.ctxt == right.ctxt {
-                        *e = BinExpr {
-                            span: *span,
-                            op: op!("==="),
-                            left: curr_class.clone().into(),
-                            right: right.clone().into(),
-                        }
-                        .into();
-                        return;
-                    }
-                }
-
+                // Do not treat `#x in Class` as `true` for the current class:
+                // the class constructor has only the static private names of
+                // the class. The static case below handles it.
                 let (mark, kind, class_name) = self.private.get(n.span, &n.name);
 
                 if mark == Mark::root() {
