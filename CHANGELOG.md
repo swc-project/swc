@@ -8,6 +8,9 @@
 - **(build)** Preserve POSIX PATH when applying Rust fixes ([#12796](https://github.com/swc-project/swc/issues/12796)) ([44f74e6](https://github.com/swc-project/swc/commit/44f74e6cf23e26f618e66f3602214d002b71c431))
 
 
+- **(ci)** Adapt ecosystem CI to the `@antfu/ni` 0.23 API ([#12877](https://github.com/swc-project/swc/issues/12877)) ([cd644d8](https://github.com/swc-project/swc/commit/cd644d8f50825afde9bb78b248b3d62cd85f8e65))
+
+
 - **(cli)** Emit `.d.mts` and `.d.cts` declarations for `.mjs` and `.cjs` outputs ([#12729](https://github.com/swc-project/swc/issues/12729)) ([5603485](https://github.com/swc-project/swc/commit/5603485e70afd66a673e34c795be5f3416c36e4a))
 
 
