@@ -1,5 +1,5 @@
 # Changelog
-## [unreleased]
+## [1.16.30] - 2026-12-05
 
 ### Bug Fixes
 
@@ -233,6 +233,9 @@
 
 
 - **(deps)** Update actions ([#12464](https://github.com/swc-project/swc/issues/12464)) ([7505563](https://github.com/swc-project/swc/commit/7505563f4a9a71c3e0efb4755a88d61fa0d62485))
+
+
+- **(deps)** Bump `par-core` to 2.1.0 and `par-iter` to 2.0.1 ([#12878](https://github.com/swc-project/swc/issues/12878)) ([d3f1923](https://github.com/swc-project/swc/commit/d3f19234546d5619a331553a737cad15650f831d))
 
 ### Performance
 
@@ -2285,9 +2288,6 @@
 
 
 - **(es/react)** Preserve first-line leading whitespace with entities ([#11568](https://github.com/swc-project/swc/issues/11568)) ([fc62617](https://github.com/swc-project/swc/commit/fc62617f31707bb464dc167d3317dcc705aecd4c))
-
-
-- **(es/regexp)** Transpile unicode property escapes in RegExp constructor ([#11554](https://github.com/swc-project/swc/issues/11554)) ([476d544](https://github.com/swc-project/swc/commit/476d544f911ea643fcc8434e46aaddd344fa49f8))
 
 ### Documentation
 
