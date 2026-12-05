@@ -339,6 +339,11 @@ impl Babelify for VarDeclOrExpr {
         match self {
             VarDeclOrExpr::VarDecl(v) => ForStmtInit::VarDecl(v.babelify(ctx)),
             VarDeclOrExpr::Expr(e) => ForStmtInit::Expr(Box::alloc().init(e.babelify(ctx).into())),
+            // `swc_estree_ast` has no representation for `using` declarations in
+            // `for` statement heads yet, same as `ForHead::UsingDecl`.
+            VarDeclOrExpr::UsingDecl(..) => {
+                todo!("VarDeclOrExpr::UsingDecl({self:?})")
+            }
             #[cfg(swc_ast_unknown)]
             _ => panic!("unable to access unknown nodes"),
         }

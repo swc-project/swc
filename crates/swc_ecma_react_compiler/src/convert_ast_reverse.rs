@@ -512,14 +512,13 @@ impl ReverseCtx {
 
     fn convert_for_init(&self, init: &ForInit) -> swc::VarDeclOrExpr {
         match init {
-            ForInit::VariableDeclaration(decl) => {
-                let swc::Decl::Var(decl) = self.convert_variable_declaration(decl) else {
-                    return swc::VarDeclOrExpr::Expr(Box::new(swc::Expr::Invalid(swc::Invalid {
-                        span: DUMMY_SP,
-                    })));
-                };
-                swc::VarDeclOrExpr::VarDecl(decl)
-            }
+            ForInit::VariableDeclaration(decl) => match self.convert_variable_declaration(decl) {
+                swc::Decl::Var(decl) => swc::VarDeclOrExpr::VarDecl(decl),
+                swc::Decl::Using(decl) => swc::VarDeclOrExpr::UsingDecl(decl),
+                _ => swc::VarDeclOrExpr::Expr(Box::new(swc::Expr::Invalid(swc::Invalid {
+                    span: DUMMY_SP,
+                }))),
+            },
             ForInit::Expression(expr) => {
                 swc::VarDeclOrExpr::Expr(Box::new(self.convert_expression(expr)))
             }

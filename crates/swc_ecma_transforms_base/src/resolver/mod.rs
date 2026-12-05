@@ -2147,6 +2147,8 @@ impl VisitMut for Hoister<'_, '_> {
                         ..
                     }
                 ) => {}
+            // `using` declarations are lexical, like `let` and `const`.
+            VarDeclOrExpr::UsingDecl(..) => {}
             _ => {
                 n.visit_mut_children_with(self);
             }
