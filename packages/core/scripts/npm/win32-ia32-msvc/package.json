@@ -1,6 +1,6 @@
 {
     "name": "@swc/core-win32-ia32-msvc",
-    "version": "1.16.27-nightly-20261204.1",
+    "version": "1.16.28-nightly-20261205.1",
     "os": [
         "win32"
     ],
