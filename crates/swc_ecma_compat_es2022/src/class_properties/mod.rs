@@ -1264,15 +1264,23 @@ fn hoist_super_class(
     });
 
     let ident = alias_ident_for(super_class, "_super");
-    lets.insert(
-        0,
-        VarDeclarator {
-            span: DUMMY_SP,
-            name: ident.clone().into(),
-            init: Some(super_class.take()),
-            definite: false,
-        },
-    );
+
+    // The superclass expression can assign to a binding in `lets`, for
+    // example `_ref = base()` when static fields use `super`. In a loop, the
+    // bindings in `lets` are declared with `let`, so that binding must be
+    // declared before the assignment runs. A declarator without an
+    // initializer has no effect at run time, so it is moved first.
+    let (mut new_lets, inits): (Vec<_>, Vec<_>) =
+        lets.drain(..).partition(|decl| decl.init.is_none());
+    new_lets.push(VarDeclarator {
+        span: DUMMY_SP,
+        name: ident.clone().into(),
+        init: Some(super_class.take()),
+        definite: false,
+    });
+    new_lets.extend(inits);
+    *lets = new_lets;
+
     **super_class = ident.into();
 }
 
