@@ -1,6 +1,6 @@
 {
     "name": "@swc/core-linux-arm64-gnu",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "linux"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "swc.linux-arm64-gnu.node",
     "files": [
-        "swc.linux-arm64-gnu.node",
-        "swc"
+        "swc.linux-arm64-gnu.node"
     ],
     "libc": [
         "glibc"

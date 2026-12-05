@@ -39,8 +39,8 @@ tracing    = { workspace = true, default-features = false }
 
 swc_atoms = { version = "11.0.0", path = "../swc_atoms", default-features = false }
 swc_common = { version = "28.0.0", path = "../swc_common", default-features = false }
-swc_ecma_ast = { version = "31.0.0", path = "../swc_ecma_ast" }
-swc_ecma_parser = { version = "48.1.0", path = "../swc_ecma_parser", default-features = false, features = [
+swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast" }
+swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", optional = true, default-features = false }
@@ -51,7 +51,7 @@ stacker = { version = "0.1.15", optional = true, default-features = false }
 [dev-dependencies]
 serde_json = { workspace = true }
 
-swc_ecma_ast = { version = "31.0.0", path = "../swc_ecma_ast", features = [
+swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", features = [
   "serde-impl",
 ] }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }

@@ -1,6 +1,6 @@
 {
     "name": "@swc/core-win32-ia32-msvc",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "win32"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "swc.win32-ia32-msvc.node",
     "files": [
-        "swc.win32-ia32-msvc.node",
-        "swc.exe"
+        "swc.win32-ia32-msvc.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

@@ -1,6 +1,6 @@
 {
     "name": "@swc/minifier-linux-arm-gnueabihf",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "linux"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "minifier.linux-arm-gnueabihf.node",
     "files": [
-        "minifier.linux-arm-gnueabihf.node",
-        "swc"
+        "minifier.linux-arm-gnueabihf.node"
     ],
     "description": "Super-fast alternative for terser",
     "keywords": [

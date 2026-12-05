@@ -4,7 +4,7 @@ import { _ as _class_private_field_set } from "@swc/helpers/_/_class_private_fie
 import { _ as _class_private_method_init } from "@swc/helpers/_/_class_private_method_init";
 const array = [];
 for(let i = 0; i < 10; ++i){
-    var _myField, _method, _accessor, _C;
+    let _myField, _method, _accessor, _C;
     array.push((_myField = /*#__PURE__*/ new WeakMap(), _method = /*#__PURE__*/ new WeakSet(), _accessor = /*#__PURE__*/ new WeakMap(), _C = class C {
         constructor(){
             _class_private_method_init(this, _method);

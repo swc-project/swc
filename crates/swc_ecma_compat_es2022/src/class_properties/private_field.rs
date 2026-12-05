@@ -29,10 +29,6 @@ impl PrivateRecord {
         PrivateRecord(Vec::new())
     }
 
-    pub fn curr_class(&self) -> &Ident {
-        &self.0.last().unwrap().class_name
-    }
-
     pub fn cur_mark(&self) -> Mark {
         self.0.last().unwrap().mark
     }
@@ -81,8 +77,17 @@ impl PrivateKind {
     }
 }
 
+/// Lowers private brand checks (`#x in obj`).
 pub(super) struct BrandCheckHandler<'a> {
     pub private: &'a PrivateRecord,
+    /// When `true`, private members are stored as own properties keyed by
+    /// the value of `_x` (`privateFieldsAsProperties`), so the brand check
+    /// becomes an own-property check instead of a `WeakMap` / `WeakSet`
+    /// lookup.
+    pub private_as_properties: bool,
+    /// Used to refer to the global `Object` even when a local binding named
+    /// `Object` is in scope.
+    pub unresolved_mark: Mark,
 }
 
 impl VisitMut for BrandCheckHandler<'_> {
@@ -99,20 +104,9 @@ impl VisitMut for BrandCheckHandler<'_> {
                 right,
             }) if left.is_private_name() => {
                 let n = left.as_private_name().unwrap();
-                if let Expr::Ident(right) = &**right {
-                    let curr_class = self.private.curr_class();
-                    if curr_class.sym == right.sym && curr_class.ctxt == right.ctxt {
-                        *e = BinExpr {
-                            span: *span,
-                            op: op!("==="),
-                            left: curr_class.clone().into(),
-                            right: right.clone().into(),
-                        }
-                        .into();
-                        return;
-                    }
-                }
-
+                // Do not treat `#x in Class` as `true` for the current class:
+                // the class constructor has only the static private names of
+                // the class. The static case below handles it.
                 let (mark, kind, class_name) = self.private.get(n.span, &n.name);
 
                 if mark == Mark::root() {
@@ -135,6 +129,27 @@ impl VisitMut for BrandCheckHandler<'_> {
                     n.span,
                     SyntaxContext::empty().apply_mark(mark),
                 );
+
+                if self.private_as_properties {
+                    // `_x` is a property key here, so check for an own
+                    // property: `Object.prototype.
+                    // hasOwnProperty.call(obj, _x)`.
+                    *e = CallExpr {
+                        span: *span,
+                        callee: quote_ident!(
+                            SyntaxContext::empty().apply_mark(self.unresolved_mark),
+                            "Object"
+                        )
+                        .make_member(quote_ident!("prototype"))
+                        .make_member(quote_ident!("hasOwnProperty"))
+                        .make_member(quote_ident!("call"))
+                        .as_callee(),
+                        args: vec![right.take().as_arg(), weak_coll_ident.as_arg()],
+                        ..Default::default()
+                    }
+                    .into();
+                    return;
+                }
 
                 *e = CallExpr {
                     span: *span,

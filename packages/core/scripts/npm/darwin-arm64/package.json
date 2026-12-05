@@ -1,6 +1,6 @@
 {
     "name": "@swc/core-darwin-arm64",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "darwin"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "swc.darwin-arm64.node",
     "files": [
-        "swc.darwin-arm64.node",
-        "swc"
+        "swc.darwin-arm64.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

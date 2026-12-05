@@ -821,6 +821,19 @@ impl VisitMut for Finalizer<'_> {
             return;
         }
 
+        if can_replace_lit && !can_replace_hoisted_prop {
+            if let Expr::Ident(i) = n {
+                if let Some(expr) = self.lits.get(&i.to_id()) {
+                    *n = *clone_lit_for_inlining(expr);
+                }
+
+                return;
+            }
+
+            n.visit_mut_children_with(self);
+            return;
+        }
+
         match n {
             Expr::Ident(i) => {
                 if can_replace_lit {

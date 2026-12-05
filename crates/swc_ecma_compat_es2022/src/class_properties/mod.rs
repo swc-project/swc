@@ -13,7 +13,7 @@ use swc_ecma_transforms_macros::fast_path;
 use swc_ecma_utils::{
     alias_ident_for, alias_if_required, constructor::inject_after_super,
     default_constructor_with_span, is_literal, prepend_stmt, private_ident, quote_ident,
-    replace_ident, ExprFactory, ModuleItemLike, StmtLike,
+    replace_ident, ExprFactory, IdentUsageFinder, ModuleItemLike, StmtLike,
 };
 use swc_ecma_visit::{
     noop_visit_mut_type, noop_visit_type, visit_mut_pass, Visit, VisitMut, VisitMutWith, VisitWith,
@@ -51,6 +51,7 @@ pub fn class_properties(config: Config, unresolved_mark: Mark) -> impl Pass {
         extra: ClassExtra::default(),
         temp_scope: TempScope::default(),
         unresolved_mark,
+        in_loop: false,
     })
 }
 
@@ -69,6 +70,14 @@ struct ClassProperties {
     private: PrivateRecord,
     temp_scope: TempScope,
     unresolved_mark: Mark,
+    /// `true` when the current code can run more than once in the same
+    /// function scope, because it is in the body of a loop.
+    ///
+    /// Each evaluation of a class creates new private names. In a loop, the
+    /// storage of the private names must be declared with `let`. A `var`
+    /// would be shared by all iterations, so the methods of a class from an
+    /// earlier iteration would use the storage of the last class.
+    in_loop: bool,
 }
 
 impl ScopedVisitor for ClassProperties {
@@ -85,6 +94,10 @@ struct ClassExtra {
 }
 
 impl ClassExtra {
+    fn is_empty(&self) -> bool {
+        self.vars.is_empty() && self.lets.is_empty() && self.stmts.is_empty()
+    }
+
     fn prepend_with<T: StmtLike>(self, stmts: &mut Vec<T>) {
         if !self.vars.is_empty() {
             prepend_stmt(
@@ -172,7 +185,49 @@ impl VisitMut for ClassProperties {
         self.extra = old;
     }
 
+    fn visit_mut_function(&mut self, n: &mut Function) {
+        let old = mem::replace(&mut self.in_loop, false);
+        n.visit_mut_children_with(self);
+        self.in_loop = old;
+    }
+
+    fn visit_mut_constructor(&mut self, n: &mut Constructor) {
+        let old = mem::replace(&mut self.in_loop, false);
+        n.visit_mut_children_with(self);
+        self.in_loop = old;
+    }
+
+    fn visit_mut_for_stmt(&mut self, n: &mut ForStmt) {
+        n.init.visit_mut_with(self);
+        n.test.visit_mut_with(self);
+        n.update.visit_mut_with(self);
+        self.visit_mut_loop_body(&mut n.body);
+    }
+
+    fn visit_mut_for_in_stmt(&mut self, n: &mut ForInStmt) {
+        n.left.visit_mut_with(self);
+        n.right.visit_mut_with(self);
+        self.visit_mut_loop_body(&mut n.body);
+    }
+
+    fn visit_mut_for_of_stmt(&mut self, n: &mut ForOfStmt) {
+        n.left.visit_mut_with(self);
+        n.right.visit_mut_with(self);
+        self.visit_mut_loop_body(&mut n.body);
+    }
+
+    fn visit_mut_while_stmt(&mut self, n: &mut WhileStmt) {
+        n.test.visit_mut_with(self);
+        self.visit_mut_loop_body(&mut n.body);
+    }
+
+    fn visit_mut_do_while_stmt(&mut self, n: &mut DoWhileStmt) {
+        self.visit_mut_loop_body(&mut n.body);
+        n.test.visit_mut_with(self);
+    }
+
     fn visit_mut_arrow_function_body(&mut self, body: &mut ArrowFunctionBody) {
+        let old_in_loop = mem::replace(&mut self.in_loop, false);
         match body {
             ArrowFunctionBody::Expr(expr) if expr.is_class() => {
                 let ClassExpr { ident, class } = expr.take().class().unwrap();
@@ -205,6 +260,7 @@ impl VisitMut for ClassProperties {
                 stmts
             }),
         };
+        self.in_loop = old_in_loop;
     }
 
     fn visit_mut_expr(&mut self, expr: &mut Expr) {
@@ -218,7 +274,7 @@ impl VisitMut for ClassProperties {
                 .map(|id| Atom::from(format!("_{}", id.sym)))
                 .unwrap_or(atom!("_class")));
             let (decl, ClassExtra { lets, vars, stmts }) =
-                self.visit_mut_class_as_decl(ident.clone(), class.take());
+                self.visit_mut_class_with_name(ident.clone(), orig_ident.as_ref(), class.take());
 
             let class = ClassExpr {
                 ident: orig_ident.clone(),
@@ -267,12 +323,17 @@ impl VisitMut for ClassProperties {
             let mut extra_value = false;
             if !stmts.is_empty() {
                 extra_value = true;
-                self.extra.vars.push(VarDeclarator {
+                let decl = VarDeclarator {
                     span: DUMMY_SP,
                     name: ident.clone().into(),
                     init: None,
                     definite: false,
-                });
+                };
+                if self.in_loop {
+                    self.extra.lets.push(decl);
+                } else {
+                    self.extra.vars.push(decl);
+                }
                 exprs.push(
                     AssignExpr {
                         span: DUMMY_SP,
@@ -293,6 +354,7 @@ impl VisitMut for ClassProperties {
                 match stmt {
                     Stmt::Expr(e) => exprs.push(e.expr),
                     Stmt::Decl(Decl::Var(v)) => {
+                        let is_let = v.kind == VarDeclKind::Let;
                         for mut decl in v.decls {
                             let init = decl.init.take();
 
@@ -308,7 +370,11 @@ impl VisitMut for ClassProperties {
                                 )
                             }
 
-                            self.extra.vars.push(decl)
+                            if is_let {
+                                self.extra.lets.push(decl)
+                            } else {
+                                self.extra.vars.push(decl)
+                            }
                         }
                     }
                     _ => self.extra.stmts.push(stmt),
@@ -331,6 +397,54 @@ impl VisitMut for ClassProperties {
 }
 
 impl ClassProperties {
+    /// Visits the body of a loop with [`ClassProperties::in_loop`] set.
+    ///
+    /// When the body is not a block, the declarations created for a class in
+    /// the body are put in a new block, so that each iteration gets them.
+    fn visit_mut_loop_body(&mut self, body: &mut Box<Stmt>) {
+        let old_in_loop = mem::replace(&mut self.in_loop, true);
+
+        if body.is_block() {
+            body.visit_mut_with(self);
+        } else {
+            let outer = self.extra.take();
+            body.visit_mut_with(self);
+            let extra = mem::replace(&mut self.extra, outer);
+
+            if !extra.is_empty() {
+                let mut stmts = vec![*body.take()];
+                extra.prepend_with(&mut stmts);
+                **body = BlockStmt {
+                    stmts,
+                    ..Default::default()
+                }
+                .into();
+            }
+        }
+
+        self.in_loop = old_in_loop;
+    }
+
+    /// Adds a declaration of a variable that stores a value of one evaluation
+    /// of a class, for example the storage of a private name.
+    ///
+    /// In a loop, the declaration is pushed to `storage_lets`. These
+    /// declarations are put before all other declarations in `lets`, because
+    /// a hoisted computed key can use the storage (for example `[#x in obj]`).
+    /// Their initializers have no side effects, so the move is safe.
+    fn push_class_storage(
+        &self,
+        vars: &mut Vec<VarDeclarator>,
+        storage_lets: &mut Vec<VarDeclarator>,
+        decl: VarDeclarator,
+    ) {
+        if self.in_loop {
+            storage_lets.push(decl);
+        } else {
+            vars.push(decl);
+        }
+    }
+
     fn lowered_field_scope(&self, is_static: bool) -> TempScope {
         // Static initializers run during class evaluation. An instance
         // initializer runs later, once for each construction.
@@ -452,6 +566,20 @@ impl ClassProperties {
     fn visit_mut_class_as_decl(
         &mut self,
         class_ident: Ident,
+        class: Box<Class>,
+    ) -> (ClassDecl, ClassExtra) {
+        self.visit_mut_class_with_name(class_ident, None, class)
+    }
+
+    /// Lowers a class like [`Self::visit_mut_class_as_decl`].
+    ///
+    /// `class_expr_name` is the name of a class expression. It is a binding
+    /// in the scope of the class only, and differs from `class_ident`, which
+    /// is a generated identifier for a class expression.
+    fn visit_mut_class_with_name(
+        &mut self,
+        class_ident: Ident,
+        class_expr_name: Option<&Ident>,
         mut class: Box<Class>,
     ) -> (ClassDecl, ClassExtra) {
         // Create one mark per class
@@ -532,6 +660,8 @@ impl ClassProperties {
         let mut constructor_inits = MemberInitRecord::new(self.c);
         let mut vars = Vec::new();
         let mut lets = Vec::new();
+        // See `push_class_storage`.
+        let mut storage_lets = Vec::new();
         let mut extra_inits = MemberInitRecord::new(self.c);
         let mut private_method_fn_decls = Vec::new();
         let mut members = Vec::new();
@@ -539,12 +669,17 @@ impl ClassProperties {
         let mut used_names = Vec::new();
         let mut used_key_names = Vec::new();
         let mut super_ident = None;
+        // Set when a computed key is moved out of the class body and is now
+        // evaluated before the class.
+        let mut has_hoisted_key = false;
 
         let should_visit_private = has_private_bindings || contains_private_name(&class.body);
 
         if should_visit_private {
             class.body.visit_mut_with(&mut BrandCheckHandler {
                 private: &self.private,
+                private_as_properties: self.c.private_as_properties,
+                unresolved_mark: self.unresolved_mark,
             });
         }
 
@@ -589,6 +724,7 @@ impl ClassProperties {
                                 class_name: &class_ident,
                             });
                             let ident = alias_ident_for(&expr, "tmp");
+                            has_hoisted_key = true;
                             // Handle computed property
                             lets.push(VarDeclarator {
                                 span: DUMMY_SP,
@@ -643,6 +779,7 @@ impl ClassProperties {
                                 alias_if_required(&key.expr, "_ref")
                             };
                             if aliased {
+                                has_hoisted_key = true;
                                 // Handle computed property
                                 lets.push(VarDeclarator {
                                     span: DUMMY_SP,
@@ -674,12 +811,16 @@ impl ClassProperties {
                             super_ident = Some(ident.clone());
 
                             if aliased {
-                                vars.push(VarDeclarator {
-                                    span: DUMMY_SP,
-                                    name: ident.clone().into(),
-                                    init: None,
-                                    definite: false,
-                                });
+                                self.push_class_storage(
+                                    &mut vars,
+                                    &mut storage_lets,
+                                    VarDeclarator {
+                                        span: DUMMY_SP,
+                                        name: ident.clone().into(),
+                                        init: None,
+                                        definite: false,
+                                    },
+                                );
                                 let span = super_class.span();
                                 **super_class = AssignExpr {
                                     span,
@@ -779,35 +920,43 @@ impl ClassProperties {
                     });
                     let span = PURE_SP;
                     if self.c.private_as_properties {
-                        vars.push(VarDeclarator {
-                            span: DUMMY_SP,
-                            definite: false,
-                            name: ident.clone().into(),
-                            init: Some(
-                                CallExpr {
-                                    span,
-                                    callee: helper!(class_private_field_loose_key),
-                                    args: vec![ident.sym.as_arg()],
-                                    ..Default::default()
-                                }
-                                .into(),
-                            ),
-                        });
+                        self.push_class_storage(
+                            &mut vars,
+                            &mut storage_lets,
+                            VarDeclarator {
+                                span: DUMMY_SP,
+                                definite: false,
+                                name: ident.clone().into(),
+                                init: Some(
+                                    CallExpr {
+                                        span,
+                                        callee: helper!(class_private_field_loose_key),
+                                        args: vec![ident.sym.as_arg()],
+                                        ..Default::default()
+                                    }
+                                    .into(),
+                                ),
+                            },
+                        );
                     } else if !prop.is_static {
-                        vars.push(VarDeclarator {
-                            span: DUMMY_SP,
-                            definite: false,
-                            name: ident.into(),
-                            init: Some(
-                                NewExpr {
-                                    span,
-                                    callee: Box::new(quote_ident!("WeakMap").into()),
-                                    args: Some(Default::default()),
-                                    ..Default::default()
-                                }
-                                .into(),
-                            ),
-                        });
+                        self.push_class_storage(
+                            &mut vars,
+                            &mut storage_lets,
+                            VarDeclarator {
+                                span: DUMMY_SP,
+                                definite: false,
+                                name: ident.into(),
+                                init: Some(
+                                    NewExpr {
+                                        span,
+                                        callee: Box::new(quote_ident!("WeakMap").into()),
+                                        args: Some(Default::default()),
+                                        ..Default::default()
+                                    }
+                                    .into(),
+                                ),
+                            },
+                        );
                     };
                     if prop.is_static {
                         extra_inits.push(init);
@@ -931,28 +1080,32 @@ impl ClassProperties {
 
                     if let Some(extra) = extra_collect {
                         let span = PURE_SP;
-                        vars.push(VarDeclarator {
-                            span: DUMMY_SP,
-                            definite: false,
-                            name: weak_coll_var.clone().into(),
-                            init: Some(Box::new(if self.c.private_as_properties {
-                                CallExpr {
-                                    span,
-                                    callee: helper!(class_private_field_loose_key),
-                                    args: vec![weak_coll_var.sym.as_arg()],
-                                    ..Default::default()
-                                }
-                                .into()
-                            } else {
-                                NewExpr {
-                                    span,
-                                    callee: extra.into(),
-                                    args: Some(Default::default()),
-                                    ..Default::default()
-                                }
-                                .into()
-                            })),
-                        })
+                        self.push_class_storage(
+                            &mut vars,
+                            &mut storage_lets,
+                            VarDeclarator {
+                                span: DUMMY_SP,
+                                definite: false,
+                                name: weak_coll_var.clone().into(),
+                                init: Some(Box::new(if self.c.private_as_properties {
+                                    CallExpr {
+                                        span,
+                                        callee: helper!(class_private_field_loose_key),
+                                        args: vec![weak_coll_var.sym.as_arg()],
+                                        ..Default::default()
+                                    }
+                                    .into()
+                                } else {
+                                    NewExpr {
+                                        span,
+                                        callee: extra.into(),
+                                        args: Some(Default::default()),
+                                        ..Default::default()
+                                    }
+                                    .into()
+                                })),
+                            },
+                        )
                     };
 
                     method.function.visit_mut_with(&mut SuperFieldAccessFolder {
@@ -996,6 +1149,13 @@ impl ClassProperties {
             }
         }
 
+        if has_hoisted_key {
+            if let Some(super_class) = &mut class.super_class {
+                hoist_super_class(super_class, &class_ident, class_expr_name, &mut lets);
+            }
+        }
+        lets.splice(0..0, storage_lets);
+
         let constructor =
             self.process_constructor(class.span, constructor, has_super, constructor_inits);
         if let Some(c) = constructor {
@@ -1012,7 +1172,8 @@ impl ClassProperties {
             ));
         }
 
-        let mut extra_stmts = extra_inits.into_init_static(class_ident.clone());
+        let mut extra_stmts =
+            extra_inits.into_init_static(class_ident.clone(), self.in_loop.then_some(&mut lets));
 
         extra_stmts.extend(private_method_fn_decls);
 
@@ -1100,6 +1261,86 @@ impl ClassProperties {
             None
         }
     }
+}
+
+/// Moves the evaluation of the superclass expression before the computed keys
+/// that were moved out of the class body.
+///
+/// The superclass expression is evaluated before any computed key of the
+/// class. The hoisted keys are declared before the class, so the superclass is
+/// stored in a variable that is declared before them.
+///
+/// An identifier is not moved, because it reads only a binding.
+///
+/// # Known limitation
+///
+/// A superclass expression that refers to the class binding is not moved,
+/// and is still evaluated after the hoisted keys. Out of the class, the
+/// reference would read another binding: a callback such as
+/// `class C extends base(() => C)` can read `C` after the class is
+/// initialized, and the name of a class expression is not in scope before
+/// the class. For a class expression, both the generated `class_ident` and
+/// the original `class_expr_name` are checked.
+fn hoist_super_class(
+    super_class: &mut Box<Expr>,
+    class_ident: &Ident,
+    class_expr_name: Option<&Ident>,
+    lets: &mut Vec<VarDeclarator>,
+) {
+    if matches!(&**super_class, Expr::Ident(..) | Expr::Lit(..))
+        || IdentUsageFinder::find(class_ident, &**super_class)
+        || class_expr_name.is_some_and(|name| contains_ident_sym(super_class, &name.sym))
+    {
+        return;
+    }
+
+    let ident = alias_ident_for(super_class, "_super");
+    // The superclass expression can assign to a storage binding, for example
+    // `_ref = base()` when static fields use `super`. In a loop, the caller
+    // puts the storage declarations before `lets`, so the binding is
+    // declared before the assignment runs.
+    lets.insert(
+        0,
+        VarDeclarator {
+            span: DUMMY_SP,
+            name: ident.clone().into(),
+            init: Some(super_class.take()),
+            definite: false,
+        },
+    );
+
+    **super_class = ident.into();
+}
+
+/// Returns `true` if `expr` has an identifier with the symbol `sym`, in any
+/// syntax context.
+///
+/// This is a workaround. The resolver visits the superclass of a class
+/// expression in the outer scope, before it declares the class name. So a
+/// reference to the class name in the superclass has the syntax context of
+/// the outer scope, not that of the class name. Comparing only symbols also
+/// finds bindings that only share the name. Then the superclass is not
+/// moved, which keeps the original evaluation order of the superclass and
+/// does not change the bindings.
+fn contains_ident_sym(expr: &Expr, sym: &Atom) -> bool {
+    struct Finder<'a> {
+        sym: &'a Atom,
+        found: bool,
+    }
+
+    impl Visit for Finder<'_> {
+        noop_visit_type!(fail);
+
+        fn visit_ident(&mut self, i: &Ident) {
+            if i.sym == *self.sym {
+                self.found = true;
+            }
+        }
+    }
+
+    let mut finder = Finder { sym, found: false };
+    expr.visit_with(&mut finder);
+    finder.found
 }
 
 fn contains_private_name<N>(node: &N) -> bool

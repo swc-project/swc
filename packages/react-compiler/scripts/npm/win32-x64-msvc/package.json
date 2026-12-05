@@ -1,6 +1,6 @@
 {
     "name": "@swc/react-compiler-win32-x64-msvc",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "win32"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "react-compiler.win32-x64-msvc.node",
     "files": [
-        "react-compiler.win32-x64-msvc.node",
-        "swc.exe"
+        "react-compiler.win32-x64-msvc.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

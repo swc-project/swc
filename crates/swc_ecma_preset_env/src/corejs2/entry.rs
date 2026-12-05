@@ -1,14 +1,14 @@
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use preset_env_base::{version::should_enable, Versions};
+use preset_env_base::Versions;
 use rustc_hash::FxBuildHasher;
 use swc_atoms::atom;
 use swc_common::DUMMY_SP;
 use swc_ecma_ast::*;
 use swc_ecma_visit::{noop_visit_mut_type, VisitMut, VisitMutWith};
 
-use super::builtin::BUILTINS;
+use super::data;
 
 #[derive(Debug)]
 pub struct Entry {
@@ -53,17 +53,17 @@ impl Entry {
             return false;
         }
 
-        for (feature, version) in BUILTINS.iter() {
-            self.add_inner(feature, version);
+        for id in 0..data::BUILTIN_COUNT {
+            let feature = data::compat_entries(id);
+            if self.is_any_target
+                || feature.is_empty()
+                || data::should_enable(&self.target, feature, true)
+            {
+                self.imports.insert(data::module_name(id));
+            }
         }
 
         true
-    }
-
-    fn add_inner(&mut self, feature: &'static str, version: &Versions) {
-        if self.is_any_target || should_enable(&self.target, version, true) {
-            self.imports.insert(feature);
-        }
     }
 }
 

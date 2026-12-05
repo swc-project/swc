@@ -1,6 +1,6 @@
 {
     "name": "@swc/core-linux-arm-gnueabihf",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "linux"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "swc.linux-arm-gnueabihf.node",
     "files": [
-        "swc.linux-arm-gnueabihf.node",
-        "swc"
+        "swc.linux-arm-gnueabihf.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

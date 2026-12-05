@@ -1,6 +1,6 @@
 {
     "name": "@swc/minifier-linux-arm64-gnu",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "linux"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "minifier.linux-arm64-gnu.node",
     "files": [
-        "minifier.linux-arm64-gnu.node",
-        "swc"
+        "minifier.linux-arm64-gnu.node"
     ],
     "libc": [
         "glibc"

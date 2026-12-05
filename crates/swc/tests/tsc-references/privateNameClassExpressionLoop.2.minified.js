@@ -4,7 +4,7 @@ import { _ as _class_private_field_set } from "@swc/helpers/_/_class_private_fie
 import { _ as _class_private_method_init } from "@swc/helpers/_/_class_private_method_init";
 let array = [];
 for(let i = 0; i < 10; ++i){
-    var _myField, _method, _accessor;
+    let _myField, _method, _accessor;
     function get_accessor() {
         return 42;
     }

@@ -7,7 +7,7 @@ include       = ["Cargo.toml", "src/**/*.rs", "src/**/*.json"]
 license       = { workspace = true }
 name          = "swc_ecma_regexp"
 repository    = "https://github.com/swc-project/swc.git"
-version       = "1.1.0"
+version       = "1.1.1"
 
 [lib]
 bench = false

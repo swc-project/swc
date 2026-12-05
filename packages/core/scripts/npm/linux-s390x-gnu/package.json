@@ -1,6 +1,6 @@
 {
     "name": "@swc/core-linux-s390x-gnu",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "linux"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "swc.linux-s390x-gnu.node",
     "files": [
-        "swc.linux-s390x-gnu.node",
-        "swc"
+        "swc.linux-s390x-gnu.node"
     ],
     "libc": [
         "glibc"

@@ -1,6 +1,6 @@
 {
     "name": "@swc/minifier-darwin-x64",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "darwin"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "minifier.darwin-x64.node",
     "files": [
-        "minifier.darwin-x64.node",
-        "swc"
+        "minifier.darwin-x64.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

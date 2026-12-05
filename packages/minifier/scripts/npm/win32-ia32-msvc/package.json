@@ -1,6 +1,6 @@
 {
     "name": "@swc/minifier-win32-ia32-msvc",
-    "version": "1.16.22",
+    "version": "1.16.30",
     "os": [
         "win32"
     ],
@@ -9,8 +9,7 @@
     ],
     "main": "minifier.win32-ia32-msvc.node",
     "files": [
-        "minifier.win32-ia32-msvc.node",
-        "swc.exe"
+        "minifier.win32-ia32-msvc.node"
     ],
     "description": "Super-fast alternative for babel",
     "keywords": [

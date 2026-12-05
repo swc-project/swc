@@ -157,13 +157,18 @@ jobs:
             target: x86_64-unknown-linux-musl
             # musl build is slow, let's disable the LTO
             docker: ghcr.io/napi-rs/napi-rs/nodejs-rust:lts-alpine@sha256:caac2d1b9194eada0c69e669e72763869701351d8957ab805cc45a43999d8be2
+            # The image ships Node.js 18 in /usr/local/bin, but @napi-rs/cli
+            # needs Node.js >=20.17 (`node:util` `styleText`). Use the Alpine
+            # Node.js package instead.
             build: >-
               set -e &&
               rm /etc/apk/repositories &&
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/main" >> /etc/apk/repositories &&
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/community" >> /etc/apk/repositories &&
               apk update &&
-              apk add --upgrade clang-static llvm-dev &&
+              apk add --upgrade clang-static llvm-dev nodejs &&
+              ln -sf /usr/bin/node /usr/local/bin/node &&
+              node --version &&
               export CARGO_PROFILE_RELEASE_LTO=false &&
               if [[ $PACKAGE == "core" ]]; then
                 RUSTFLAGS='-C target-feature=+sse2' cargo build --manifest-path ../../bindings/swc_cli/Cargo.toml --release --features plugin --target x86_64-unknown-linux-musl &&
@@ -252,7 +257,11 @@ jobs:
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/main" >> /etc/apk/repositories
               echo "https://dl-cdn.alpinelinux.org/alpine/v3.21/community" >> /etc/apk/repositories
               apk update
-              apk add --upgrade clang-static llvm-dev zig
+              apk add --upgrade clang-static llvm-dev zig nodejs
+              # The image ships Node.js 18 in /usr/local/bin, but @napi-rs/cli
+              # needs Node.js >=20.17 (`node:util` `styleText`).
+              ln -sf /usr/bin/node /usr/local/bin/node
+              node --version
               cat > /usr/local/bin/aarch64-linux-musl-gcc <<'EOF'
               #!/usr/bin/env bash
               set -euo pipefail
@@ -292,8 +301,30 @@ jobs:
                 exec zig ld.lld -m aarch64linux "${ld_args[@]}"
               fi
 
+              # Rust passes `-Wl,--fix-cortex-a53-843419` for aarch64 Linux targets,
+              # but `zig cc` rejects it as an unsupported linker arg. Remove it only
+              # here; the `zig ld.lld` path above accepts it. Without it, the
+              # linker does not patch code for Cortex-A53 erratum 843419, which
+              # is the same output as with Rust toolchains that did not pass it.
+              cc_args=()
+              for arg in "${args[@]}"; do
+                case "$arg" in
+                  -Wl,*--fix-cortex-a53-843419*)
+                    IFS="," read -r -a parts <<< "${arg#-Wl,}"
+                    kept=()
+                    for part in "${parts[@]}"; do
+                      [[ "$part" == "--fix-cortex-a53-843419" ]] || kept+=("$part")
+                    done
+                    if (( ${#kept[@]} > 0 )); then
+                      cc_args+=("-Wl,$(IFS=,; echo "${kept[*]}")")
+                    fi
+                    ;;
+                  *) cc_args+=("$arg") ;;
+                esac
+              done
+
               # Zig provides compiler-rt for this target, so drop GCC runtime flags.
-              exec zig cc -target aarch64-linux-musl "${args[@]}"
+              exec zig cc -target aarch64-linux-musl "${cc_args[@]}"
               EOF
               chmod +x /usr/local/bin/aarch64-linux-musl-gcc
               export JEMALLOC_SYS_WITH_LG_PAGE=16
@@ -408,7 +439,10 @@ jobs:
           BUILD_SCRIPT+=$'\nnode ../../scripts/native/finalize.mjs "$PACKAGE" "$TARGET" "../../target/native-reports/$PACKAGE-$TARGET.json"\n'
           export SOURCE_COMMIT="$(git rev-parse HEAD)"
           mkdir -p "$HOME/.cargo/git" "$HOME/.cargo/registry"
+          # Forward `CI` so `scripts/cargo/fix.mjs` skips local source fixes in
+          # the container, as it does on non-Docker runners.
           docker run --rm \
+            -e CI \
             -e SOURCE_COMMIT \
             -e BUILD_SCRIPT \
             -e TARGET \
