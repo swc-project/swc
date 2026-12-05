@@ -274,7 +274,7 @@ impl VisitMut for ClassProperties {
                 .map(|id| Atom::from(format!("_{}", id.sym)))
                 .unwrap_or(atom!("_class")));
             let (decl, ClassExtra { lets, vars, stmts }) =
-                self.visit_mut_class_as_decl(ident.clone(), class.take());
+                self.visit_mut_class_with_name(ident.clone(), orig_ident.as_ref(), class.take());
 
             let class = ClassExpr {
                 ident: orig_ident.clone(),
@@ -566,6 +566,20 @@ impl ClassProperties {
     fn visit_mut_class_as_decl(
         &mut self,
         class_ident: Ident,
+        class: Box<Class>,
+    ) -> (ClassDecl, ClassExtra) {
+        self.visit_mut_class_with_name(class_ident, None, class)
+    }
+
+    /// Lowers a class like [`Self::visit_mut_class_as_decl`].
+    ///
+    /// `class_expr_name` is the name of a class expression. It is a binding
+    /// in the scope of the class only, and differs from `class_ident`, which
+    /// is a generated identifier for a class expression.
+    fn visit_mut_class_with_name(
+        &mut self,
+        class_ident: Ident,
+        class_expr_name: Option<&Ident>,
         mut class: Box<Class>,
     ) -> (ClassDecl, ClassExtra) {
         // Create one mark per class
@@ -1137,7 +1151,7 @@ impl ClassProperties {
 
         if has_hoisted_key {
             if let Some(super_class) = &mut class.super_class {
-                hoist_super_class(super_class, &class_ident, &mut lets);
+                hoist_super_class(super_class, &class_ident, class_expr_name, &mut lets);
             }
         }
         lets.splice(0..0, storage_lets);
@@ -1265,14 +1279,17 @@ impl ClassProperties {
 /// reference would read another binding: a callback such as
 /// `class C extends base(() => C)` can read `C` after the class is
 /// initialized, and the name of a class expression is not in scope before
-/// the class.
+/// the class. For a class expression, both the generated `class_ident` and
+/// the original `class_expr_name` are checked.
 fn hoist_super_class(
     super_class: &mut Box<Expr>,
     class_ident: &Ident,
+    class_expr_name: Option<&Ident>,
     lets: &mut Vec<VarDeclarator>,
 ) {
     if matches!(&**super_class, Expr::Ident(..) | Expr::Lit(..))
         || IdentUsageFinder::find(class_ident, &**super_class)
+        || class_expr_name.is_some_and(|name| contains_ident_sym(&**super_class, &name.sym))
     {
         return;
     }
@@ -1293,6 +1310,37 @@ fn hoist_super_class(
     );
 
     **super_class = ident.into();
+}
+
+/// Returns `true` if `expr` has an identifier with the symbol `sym`, in any
+/// syntax context.
+///
+/// This is a workaround. The resolver visits the superclass of a class
+/// expression in the outer scope, before it declares the class name. So a
+/// reference to the class name in the superclass has the syntax context of
+/// the outer scope, not that of the class name. Comparing only symbols also
+/// finds bindings that only share the name. Then the superclass is not
+/// moved, which keeps the original evaluation order of the superclass and
+/// does not change the bindings.
+fn contains_ident_sym(expr: &Expr, sym: &Atom) -> bool {
+    struct Finder<'a> {
+        sym: &'a Atom,
+        found: bool,
+    }
+
+    impl Visit for Finder<'_> {
+        noop_visit_type!(fail);
+
+        fn visit_ident(&mut self, i: &Ident) {
+            if i.sym == *self.sym {
+                self.found = true;
+            }
+        }
+    }
+
+    let mut finder = Finder { sym, found: false };
+    expr.visit_with(&mut finder);
+    finder.found
 }
 
 fn contains_private_name<N>(node: &N) -> bool
