@@ -10,6 +10,7 @@ version       = "37.1.1"
 
 [package.metadata.docs.rs]
 all-features = true
+features = ["par-core/chili"]
 rustdoc-args = ["--cfg", "docsrs"]
 
 [lib]
