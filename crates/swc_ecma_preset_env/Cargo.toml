@@ -13,7 +13,7 @@ include = [
 license = { workspace = true }
 name = "swc_ecma_preset_env"
 repository = { workspace = true }
-version = "69.0.2"
+version = "69.0.3"
 
 [lib]
 bench = false

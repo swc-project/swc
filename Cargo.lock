@@ -5290,7 +5290,7 @@ dependencies = [
 
 [[package]]
 name = "swc_core"
-version = "86.0.0"
+version = "86.0.1"
 dependencies = [
  "anyhow",
  "binding_macros",
@@ -5914,7 +5914,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_preset_env"
-version = "69.0.2"
+version = "69.0.3"
 dependencies = [
  "anyhow",
  "codspeed-criterion-compat",
