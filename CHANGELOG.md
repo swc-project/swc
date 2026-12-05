@@ -250,6 +250,9 @@
 - **(es/minifier)** Reduce usage analysis overhead ([#11863](https://github.com/swc-project/swc/issues/11863)) ([cada9e1](https://github.com/swc-project/swc/commit/cada9e14a0660dffa804245fb60e8358387db356))
 
 
+- **(es/preset-env)** Compact core-js@2 and core-js@3 static data tables ([#12873](https://github.com/swc-project/swc/issues/12873)) ([1f1ca51](https://github.com/swc-project/swc/commit/1f1ca51f1f275bb875955c365bb39c4c690a5bd9))
+
+
 - Disable all unnecessary `default-features` ([#11208](https://github.com/swc-project/swc/issues/11208)) ([3771f82](https://github.com/swc-project/swc/commit/3771f82934f075eca2a40914ed97efd1885b4133))
 
 
@@ -263,6 +266,10 @@
 
 
 - **(es/minifier)** Check nested `var` declarations in `can_inline_fn_stmt` without a visitor ([#12783](https://github.com/swc-project/swc/issues/12783)) ([496cb67](https://github.com/swc-project/swc/commit/496cb67293629c6aedeb496aa3e979e859e05bd0))
+
+
+- Remove `swc_bundler` and `swc_node_bundler` ([#12874](https://github.com/swc-project/swc/issues/12874)) ([b8e6d73](https://github.com/swc-project/swc/commit/b8e6d7319aa94de2b544c2d648da4d68c7c57ac5))
+  - **BREAKING**: Remove `swc_bundler` and `swc_node_bundler` ([#12874](https://github.com/swc-project/swc/issues/12874))
 
 ### Testing
 
@@ -2265,12 +2272,6 @@
 - **(es/helpers)** Fix `_object_without_properties` crash on primitive values ([#11571](https://github.com/swc-project/swc/issues/11571)) ([4f35904](https://github.com/swc-project/swc/commit/4f35904ebfc7d924b75635af4166dd8e2b26c069))
 
 
-- **(es/minifier)** Prevent convert_tpl_to_str when there's emoji under es5 ([#11529](https://github.com/swc-project/swc/issues/11529)) ([ff6cf88](https://github.com/swc-project/swc/commit/ff6cf88c88497881839ccb40fa18d33225971203))
-
-
-- **(es/minifier)** Inline before merge if ([#11526](https://github.com/swc-project/swc/issues/11526)) ([aa5a9ac](https://github.com/swc-project/swc/commit/aa5a9ac3ebae1f2a5775d980da65bc6a1c2574d7))
-
-
 - **(es/minifier)** Preserve array join("") nullish semantics ([#11558](https://github.com/swc-project/swc/issues/11558)) ([d477f61](https://github.com/swc-project/swc/commit/d477f61d85de8d88113e886f5e5d8076192ca76a))
 
 
@@ -2301,19 +2302,10 @@
 
 
 
-- **(es/parser)** Compare token kind rather than strings ([#11531](https://github.com/swc-project/swc/issues/11531)) ([5872ffa](https://github.com/swc-project/swc/commit/5872ffa74a5b214bd6fd03732a26479118c41011))
-
-
-- **(es/typescript)** Run typescript transform in two passes ([#11532](https://github.com/swc-project/swc/issues/11532)) ([b069558](https://github.com/swc-project/swc/commit/b06955813af93cd784aad90e7e98ab06fb648438))
-
-
 - **(es/typescript)** Precompute namespace import-equals usage in semantic pass ([#11534](https://github.com/swc-project/swc/issues/11534)) ([b7e87c7](https://github.com/swc-project/swc/commit/b7e87c7b951cb8f62d6b22a5cfa2105310a91ccc))
 
 ### Testing
 
-
-
-- **(es/minifier)** Add execution tests for issue #11517 ([#11530](https://github.com/swc-project/swc/issues/11530)) ([01b3b64](https://github.com/swc-project/swc/commit/01b3b648114ddb2e1e5ded32856397b996cb9fc2))
 
 
 - Disable `cva` ecosystem ci temporariliy ([55bc966](https://github.com/swc-project/swc/commit/55bc966be4e2a393b926317e228f6d33eacb7715))
