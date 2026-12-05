@@ -1,0 +1,218 @@
+{
+  "type": "Script",
+  "span": {
+    "start": 1,
+    "end": 126
+  },
+  "body": [
+    {
+      "type": "FunctionDeclaration",
+      "identifier": {
+        "type": "Identifier",
+        "span": {
+          "start": 16,
+          "end": 17
+        },
+        "ctxt": 0,
+        "value": "f",
+        "optional": false
+      },
+      "declare": false,
+      "params": [],
+      "decorators": [],
+      "span": {
+        "start": 1,
+        "end": 126
+      },
+      "ctxt": 0,
+      "body": {
+        "type": "FunctionBody",
+        "span": {
+          "start": 20,
+          "end": 126
+        },
+        "stmts": [
+          {
+            "type": "ForStatement",
+            "span": {
+              "start": 24,
+              "end": 60
+            },
+            "init": {
+              "type": "UsingDeclaration",
+              "span": {
+                "start": 29,
+                "end": 49
+              },
+              "isAwait": true,
+              "decls": [
+                {
+                  "type": "VariableDeclarator",
+                  "span": {
+                    "start": 41,
+                    "end": 49
+                  },
+                  "id": {
+                    "type": "Identifier",
+                    "span": {
+                      "start": 41,
+                      "end": 42
+                    },
+                    "ctxt": 0,
+                    "value": "x",
+                    "optional": false,
+                    "typeAnnotation": null
+                  },
+                  "init": {
+                    "type": "NullLiteral",
+                    "span": {
+                      "start": 45,
+                      "end": 49
+                    }
+                  },
+                  "definite": false
+                }
+              ]
+            },
+            "test": {
+              "type": "BooleanLiteral",
+              "span": {
+                "start": 51,
+                "end": 56
+              },
+              "value": false
+            },
+            "update": null,
+            "body": {
+              "type": "EmptyStatement",
+              "span": {
+                "start": 59,
+                "end": 60
+              }
+            }
+          },
+          {
+            "type": "ForStatement",
+            "span": {
+              "start": 63,
+              "end": 124
+            },
+            "init": {
+              "type": "UsingDeclaration",
+              "span": {
+                "start": 68,
+                "end": 102
+              },
+              "isAwait": true,
+              "decls": [
+                {
+                  "type": "VariableDeclarator",
+                  "span": {
+                    "start": 80,
+                    "end": 90
+                  },
+                  "id": {
+                    "type": "Identifier",
+                    "span": {
+                      "start": 80,
+                      "end": 81
+                    },
+                    "ctxt": 0,
+                    "value": "a",
+                    "optional": false,
+                    "typeAnnotation": null
+                  },
+                  "init": {
+                    "type": "CallExpression",
+                    "span": {
+                      "start": 84,
+                      "end": 90
+                    },
+                    "ctxt": 0,
+                    "callee": {
+                      "type": "Identifier",
+                      "span": {
+                        "start": 84,
+                        "end": 88
+                      },
+                      "ctxt": 0,
+                      "value": "getA",
+                      "optional": false
+                    },
+                    "arguments": [],
+                    "typeArguments": null
+                  },
+                  "definite": false
+                },
+                {
+                  "type": "VariableDeclarator",
+                  "span": {
+                    "start": 92,
+                    "end": 102
+                  },
+                  "id": {
+                    "type": "Identifier",
+                    "span": {
+                      "start": 92,
+                      "end": 93
+                    },
+                    "ctxt": 0,
+                    "value": "b",
+                    "optional": false,
+                    "typeAnnotation": null
+                  },
+                  "init": {
+                    "type": "CallExpression",
+                    "span": {
+                      "start": 96,
+                      "end": 102
+                    },
+                    "ctxt": 0,
+                    "callee": {
+                      "type": "Identifier",
+                      "span": {
+                        "start": 96,
+                        "end": 100
+                      },
+                      "ctxt": 0,
+                      "value": "getB",
+                      "optional": false
+                    },
+                    "arguments": [],
+                    "typeArguments": null
+                  },
+                  "definite": false
+                }
+              ]
+            },
+            "test": null,
+            "update": null,
+            "body": {
+              "type": "BlockStatement",
+              "span": {
+                "start": 108,
+                "end": 124
+              },
+              "ctxt": 0,
+              "stmts": [
+                {
+                  "type": "BreakStatement",
+                  "span": {
+                    "start": 114,
+                    "end": 120
+                  },
+                  "label": null
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "generator": false,
+      "async": true,
+      "typeParameters": null,
+      "returnType": null
+    }
+  ],
+  "interpreter": null
+}
