@@ -3,6 +3,7 @@ import fs from "fs";
 import { fileURLToPath } from "url";
 import { execaCommand } from "execa";
 import {
+  Agent,
   EnvironmentData,
   Overrides,
   ProcessEnv,
@@ -11,7 +12,7 @@ import {
   Task,
 } from "./types.js";
 //eslint-disable-next-line n/no-unpublished-import
-import { detect, AGENTS, Agent, getCommand } from "@antfu/ni";
+import { detect, AGENTS, getCommand, serializeCommand } from "@antfu/ni";
 import actionsCore from "@actions/core";
 // eslint-disable-next-line n/no-unpublished-import
 import * as semver from "semver";
@@ -159,6 +160,16 @@ export async function setupRepo(options: RepoOptions) {
   }
 }
 
+/**
+ * Builds the shell command that runs a package.json script with `agent`.
+ *
+ * `getCommand` of `@antfu/ni` 0.23 returns a `{ command, args }` object, not
+ * a string, so serialize it before passing it to `$`.
+ */
+function runScriptCommand(agent: Agent, args: string[]): string {
+  return serializeCommand(getCommand(agent, "run", args))!;
+}
+
 function toCommand(
   task: Task | Task[] | void,
   agent: Agent,
@@ -170,7 +181,7 @@ function toCommand(
         continue;
       } else if (typeof task === "string") {
         if (scripts[task] != null) {
-          const runTaskWithAgent = getCommand(agent, "run", [task]);
+          const runTaskWithAgent = runScriptCommand(agent, [task]);
           await $`${runTaskWithAgent}`;
         } else {
           await $`${task}`;
@@ -179,7 +190,7 @@ function toCommand(
         await task();
       } else if (task?.script) {
         if (scripts[task.script] != null) {
-          const runTaskWithAgent = getCommand(agent, "run", [
+          const runTaskWithAgent = runScriptCommand(agent, [
             task.script,
             ...(task.args ?? []),
           ]);
@@ -247,11 +258,9 @@ export async function runInRepo(options: RunOptions & RepoOptions) {
     }
     options.agent = detectedAgent;
   }
-  if (!AGENTS[options.agent]) {
+  if (!AGENTS.includes(options.agent)) {
     throw new Error(
-      `Invalid agent ${options.agent}. Allowed values: ${Object.keys(
-        AGENTS,
-      ).join(", ")}`,
+      `Invalid agent ${options.agent}. Allowed values: ${AGENTS.join(", ")}`,
     );
   }
   const agent = options.agent;
@@ -432,7 +441,7 @@ export async function applyPackageOverrides(
   await $`git clean -fdxq`; // remove current install
 
   if (!agent) {
-    agent = await detect({ cwd: dir, autoInstall: true });
+    agent = (await detect({ cwd: dir, autoInstall: true })) ?? null;
   }
   if (!agent) {
     throw new Error(`failed to detect packageManager in ${dir}`);

@@ -1,5 +1,14 @@
 // eslint-disable-next-line n/no-unpublished-import
-import type { Agent } from "@antfu/ni";
+import type { AGENTS } from "@antfu/ni";
+
+/**
+ * Package manager agent name accepted by `@antfu/ni`.
+ *
+ * `@antfu/ni` 0.23.2 no longer exports its `Agent` type, so derive it from
+ * the exported `AGENTS` list instead.
+ */
+export type Agent = (typeof AGENTS)[number];
+
 export interface EnvironmentData {
   root: string;
   workspace: string;
