@@ -271,9 +271,6 @@ impl Optimizer<'_> {
                             // If the string literal is declared without
                             // initializer and assigned
                             // once, we can inline it.
-                            // If the string literal is declared without
-                            // initializer and
-                            // assigned once, we can inline it.
                             if (ref_count == 1
                                 || (ref_count == 2
                                     && usage.assign_count == 1
