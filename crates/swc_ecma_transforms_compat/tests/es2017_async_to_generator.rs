@@ -945,3 +945,39 @@ fn pipeline_fixture(input: std::path::PathBuf) {
         Default::default(),
     );
 }
+
+/// Same as `tr`, but without the arrow pass, so async arrows reach
+/// `async_to_generator` as arrows.
+fn tr_keep_arrows() -> impl Pass {
+    let unresolved_mark = Mark::new();
+    let top_level_mark = Mark::new();
+
+    (
+        resolver(unresolved_mark, top_level_mark, false),
+        async_to_generator(Default::default(), unresolved_mark),
+        fixer(None),
+    )
+}
+
+test_exec!(
+    syntax(),
+    |_| tr_keep_arrows(),
+    async_arrow_super_returns_value,
+    r#"
+class A { async h() { return 1; } }
+class B extends A {
+  async h() {
+    const r = await t(async () => { await 0; return await super.h(); });
+    const r2 = await t(async () => super.h());
+    return [r, r2];
+  }
+  m() { return t(async () => super.h()); }
+  n() { return t(async () => { return super.h(); }); }
+}
+function t(f) { return f(); }
+
+return Promise.all([new B().h(), new B().m(), new B().n()]).then(v => {
+  expect(JSON.stringify(v)).toBe("[[1,1],1,1]");
+});
+"#
+);

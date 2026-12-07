@@ -265,7 +265,13 @@ impl VisitMutHook<TraverseCtx> for AsyncToGeneratorPass {
         let expr = make_fn_ref(&fn_state, vec![], body);
 
         arrow_expr.body = if fn_state.use_super {
-            stmts.push(expr.into_stmt());
+            stmts.push(
+                ReturnStmt {
+                    arg: Some(Box::new(expr)),
+                    ..Default::default()
+                }
+                .into(),
+            );
             ArrowFunctionBody::FunctionBody(FunctionBody {
                 span: DUMMY_SP,
                 stmts,
