@@ -216,9 +216,7 @@ impl Optimizer<'_> {
                 v.property_mutation_count > 0 || v.flags.contains(VarUsageInfoFlags::USED_AS_REF);
             if v.ref_count == 0
                 && v.usage_count == 0
-                && !v.flags.intersects(
-                    VarUsageInfoFlags::REASSIGNED | VarUsageInfoFlags::DECLARED_AS_FOR_INIT,
-                )
+                && !v.flags.contains(VarUsageInfoFlags::REASSIGNED)
                 && !is_used_in_member
             {
                 self.changed = true;
