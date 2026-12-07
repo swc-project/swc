@@ -629,10 +629,6 @@ impl SemanticBuilder {
         SymbolFlags::FunctionScopedVariable | SymbolFlags::Param
     }
 
-    fn collect_pat_bindings(&mut self, pat: &Pat, flags: SymbolFlags) {
-        self.collect_pat_bindings_in_scope(pat, flags, self.current_scope(), None);
-    }
-
     fn collect_parameter_pat_bindings(
         &mut self,
         pat: &Pat,
@@ -857,15 +853,41 @@ impl SemanticBuilder {
         }
     }
 
+    /// Declare the bindings of a catch parameter in the catch clause scope.
+    ///
     /// A simple catch parameter is function-scoped for `var` redeclaration
     /// compatibility, while destructuring is block-scoped.
-    fn collect_catch_pat_bindings(&mut self, pat: &Pat) {
+    ///
+    /// The catch clause scope also holds the declarations of the catch body
+    /// (see `visit_catch_clause`). Expressions in a destructuring pattern
+    /// (computed keys and default values) run before the body environment
+    /// exists, so they must not resolve to body declarations. For such a
+    /// pattern, resolve the references in an internal parameter scope, as for
+    /// function parameters.
+    fn collect_catch_pat_bindings(
+        &mut self,
+        catch_scope_id: ScopeId,
+        span: swc_common::Span,
+        pat: &Pat,
+    ) {
         let flags = if matches!(pat, Pat::Ident(_)) {
             SymbolFlags::FunctionScopedVariable | SymbolFlags::CatchVariable
         } else {
             SymbolFlags::BlockScopedVariable | SymbolFlags::CatchVariable
         };
-        self.collect_pat_bindings(pat, flags);
+
+        if Self::pat_needs_parameter_scope(pat) {
+            self.with_parameter_scope(catch_scope_id, span, |this, parameter_scope_id| {
+                this.collect_pat_bindings_in_scope(
+                    pat,
+                    flags,
+                    catch_scope_id,
+                    Some(parameter_scope_id),
+                );
+            });
+        } else {
+            self.collect_pat_bindings_in_scope(pat, flags, catch_scope_id, None);
+        }
     }
 
     fn visit_function_inner(&mut self, function: &Function, flags: ScopeFlags) {
@@ -1133,15 +1155,20 @@ impl Visit for SemanticBuilder {
     }
 
     fn visit_catch_clause(&mut self, catch: &CatchClause) {
-        self.push_scope(ScopeFlags::CatchClause, catch.span);
+        let catch_scope_id = self.push_scope(ScopeFlags::CatchClause, catch.span);
 
         if let Some(param) = &catch.param {
-            let checkpoint = self.unresolved_references.len();
-            self.collect_catch_pat_bindings(param);
-            self.resolve_references_from_checkpoint(checkpoint);
+            self.collect_catch_pat_bindings(catch_scope_id, catch.span, param);
         }
 
-        catch.body.visit_with(self);
+        // Babel does not create a scope for a block that is the direct body of
+        // a catch clause (`isScope` in `@babel/types`), so declarations in the
+        // body belong to the catch clause scope. Visit the children of the
+        // body to match. A separate block scope makes the React Compiler see
+        // two different scopes for a binding captured by a closure, and it
+        // then fails with the "consistently local or context references"
+        // invariant.
+        catch.body.visit_children_with(self);
 
         self.pop_scope();
     }
