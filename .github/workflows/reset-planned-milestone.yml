@@ -1,52 +1,99 @@
 name: "Reset milestone to Planned"
 
+# GitHub restricts `pull_request_target` on public repositories by default
+# (https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target),
+# so a `pull_request_target` trigger fails at startup. A merge into `main`
+# also creates a push to `main`. That push runs only default-branch code with
+# a write token, and each pushed commit is mapped back to the PR it merged.
 on:
   issues:
     types: [closed]
-  pull_request_target:
-    types: [closed]
+  push:
+    branches:
+      - main
 
 permissions: {}
 
 jobs:
-  reset-milestone:
+  find-items:
     runs-on: ubuntu-latest
     permissions:
-      issues: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
     # Only completed issues and merged pull requests represent completed work.
     if: >-
       github.repository_owner == 'swc-project' &&
-      ((github.event_name == 'issues' &&
-      github.event.issue.state_reason == 'completed') ||
-      (github.event_name == 'pull_request_target' &&
-      github.event.pull_request.merged == true))
+      (github.event_name == 'push' ||
+      (github.event_name == 'issues' &&
+      github.event.issue.state_reason == 'completed'))
+    outputs:
+      numbers: ${{ steps.find.outputs.numbers }}
     steps:
-      - name: Set milestone to Planned
+      - name: Find completed issues and merged pull requests
+        id: find
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
 
-          # This workflow does not check out or execute pull request code. It
-          # only patches the closed PR's issue record so fork PR closures retain
-          # the milestone automation.
           if [ "${EVENT_NAME}" = "issues" ]; then
-            ITEM_NUMBER="${ISSUE_NUMBER}"
-            ITEM_TYPE="issue"
-          elif [ "${EVENT_NAME}" = "pull_request_target" ]; then
-            ITEM_NUMBER="${PULL_REQUEST_NUMBER}"
-            ITEM_TYPE="pull request"
+            numbers="$(jq -cn --argjson number "${ISSUE_NUMBER}" '[$number]')"
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            # A push can contain several commits, for example from a rebase
+            # merge. A commit without a merged PR comes from a direct push.
+            # The commit-to-PR association can appear a little after the
+            # push, so each lookup is retried.
+            numbers="$(jq -r '.commits[].id' "${GITHUB_EVENT_PATH}" | while read -r sha; do
+              for attempt in 1 2 3; do
+                found="$(gh api "/repos/${REPOSITORY}/commits/${sha}/pulls" \
+                  | jq -r --arg sha "${sha}" \
+                    '.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha) | .number')"
+                if [ -n "${found}" ] || [ "${attempt}" -eq 3 ]; then
+                  break
+                fi
+                sleep 10
+              done
+              if [ -n "${found}" ]; then
+                echo "${found}"
+              fi
+            done | jq -cs 'unique')"
           else
             echo "Unsupported event: ${EVENT_NAME}"
             exit 1
           fi
 
-          echo "Processing closed ${ITEM_TYPE} #${ITEM_NUMBER}"
+          echo "Items: ${numbers}"
+          echo "numbers=${numbers}" >> "${GITHUB_OUTPUT}"
+
+  reset-milestone:
+    needs: find-items
+    if: needs.find-items.outputs.numbers != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      pull-requests: write
+    strategy:
+      # Each item uses the same "Planned" milestone. Run them one at a time
+      # so that two jobs do not both create it.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        item: ${{ fromJSON(needs.find-items.outputs.numbers) }}
+    steps:
+      - name: Set milestone to Planned
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ITEM_NUMBER: ${{ matrix.item }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # This workflow does not check out or execute pull request code. It
+          # only patches the issue record of a completed issue or merged PR.
+          echo "Processing #${ITEM_NUMBER}"
 
           PLANNED_MILESTONE_NUMBER="$(gh api \
             --method GET \
