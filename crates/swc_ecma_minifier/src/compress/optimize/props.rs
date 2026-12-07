@@ -301,7 +301,8 @@ impl Optimizer<'_> {
             .ctx
             .bit_ctx
             .intersects(BitCtx::IsUpdateArg | BitCtx::IsExactLhsOfAssign)
-            || self.ctx.bit_ctx.contains(BitCtx::IsCallee)
+            || (self.ctx.bit_ctx.contains(BitCtx::IsCallee)
+                || self.ctx.bit_ctx.contains(BitCtx::IsNewCallee))
                 && (!self.options.hoist_props
                     || !self.ctx.bit_ctx.contains(BitCtx::IsCallCallee)
                     || self.ctx.bit_ctx.contains(BitCtx::IsNoInlineCallee))
@@ -387,7 +388,10 @@ impl Optimizer<'_> {
                     Prop::Shorthand(_) => {}
                     Prop::KeyValue(p) => {
                         if prop_name_eq(&p.key, &key.sym) {
-                            if self.ctx.bit_ctx.contains(BitCtx::IsCallee)
+                            if self
+                                .ctx
+                                .bit_ctx
+                                .intersects(BitCtx::IsCallee.union(BitCtx::IsNewCallee))
                                 && !is_expr_fine_for_hoist_props(&p.value, true)
                             {
                                 return;
@@ -397,7 +401,10 @@ impl Optimizer<'_> {
                             // reading the spread itself has no observable side
                             // effect. Do not detach the earlier callee unless
                             // it remains the property's final value.
-                            if self.ctx.bit_ctx.contains(BitCtx::IsCallee)
+                            if self
+                                .ctx
+                                .bit_ctx
+                                .intersects(BitCtx::IsCallee.union(BitCtx::IsNewCallee))
                                 && obj.props[idx + 1..]
                                     .iter()
                                     .any(|prop| matches!(prop, PropOrSpread::Spread(_)))
