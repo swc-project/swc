@@ -1,0 +1,1 @@
+{ "defaults": true, "pure_getters": true, "keep_fargs": false, "hoist_props": true, "passes": 3 }

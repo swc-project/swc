@@ -20,12 +20,7 @@ use crate::{
 impl Optimizer<'_> {
     /// Negates iife, while ignore return value.
     pub(super) fn negate_iife_ignoring_ret(&mut self, e: &mut Expr) {
-        if !self.options.negate_iife
-            || self
-                .ctx
-                .bit_ctx
-                .intersects(BitCtx::InBangArg | BitCtx::DontUseNegatedIife)
-        {
+        if !self.options.negate_iife || self.ctx.bit_ctx.intersects(BitCtx::DontUseNegatedIife) {
             return;
         }
 
@@ -508,8 +503,15 @@ impl Optimizer<'_> {
                     return false;
                 }
 
-                if self.ctx.bit_ctx.contains(BitCtx::InParam) && !f.params.is_empty() {
-                    log_abort!("iife: We don't invoke IIFE with params in function params");
+                // TODO: remove this check when we fix ignore_return_value in
+                // seq
+                if self.ctx.bit_ctx.contains(BitCtx::DontUsePrependNorAppend)
+                    && !f.params.is_empty()
+                {
+                    log_abort!(
+                        "iife: We don't invoke IIFE with params where statements cannot be \
+                         prepended"
+                    );
                     return false;
                 }
 
@@ -535,8 +537,15 @@ impl Optimizer<'_> {
                     return false;
                 }
 
-                if self.ctx.bit_ctx.contains(BitCtx::InParam) && !f.function.params.is_empty() {
-                    log_abort!("iife: We don't invoke IIFE with params in function params");
+                // TODO: remove this check when we fix ignore_return_value in
+                // seq
+                if self.ctx.bit_ctx.contains(BitCtx::DontUsePrependNorAppend)
+                    && !f.function.params.is_empty()
+                {
+                    log_abort!(
+                        "iife: We don't invoke IIFE with params where statements cannot be \
+                         prepended"
+                    );
                     return false;
                 }
 
@@ -633,12 +642,6 @@ impl Optimizer<'_> {
                     ArrowFunctionBody::Expr(body) => {
                         if !self.can_extract_param(param_ids.clone(), &call.args) {
                             return;
-                        }
-
-                        if let Expr::Lit(Lit::Num(..)) = &**body {
-                            if self.ctx.bit_ctx.contains(BitCtx::InObjOfNonComputedMember) {
-                                return;
-                            }
                         }
 
                         self.changed = true;
@@ -919,14 +922,7 @@ impl Optimizer<'_> {
         match stmt {
             Stmt::Decl(Decl::Var(var)) => check_var(var),
 
-            Stmt::Expr(_) => true,
-
-            Stmt::Return(ReturnStmt { arg, .. }) => match arg.as_deref() {
-                Some(Expr::Lit(Lit::Num(..))) => {
-                    for_stmt || !self.ctx.bit_ctx.contains(BitCtx::InObjOfNonComputedMember)
-                }
-                _ => true,
-            },
+            Stmt::Expr(_) | Stmt::Return(_) => true,
             Stmt::Block(b) => can_inline_fn_stmts(&b.stmts),
             Stmt::If(i) if for_stmt => {
                 self.can_inline_fn_stmt(&i.cons, for_stmt)
@@ -994,29 +990,8 @@ impl Optimizer<'_> {
     ) -> bool {
         trace_op!("can_inline_fn_like");
 
-        if body.stmts.len() == 1 {
-            if let Stmt::Return(ReturnStmt { arg: Some(arg), .. }) = &body.stmts[0] {
-                if self.is_return_arg_simple_enough_for_iife_eval(arg) {
-                    return true;
-                }
-            }
-        }
-
         if !self.can_extract_param(param_ids.clone(), args) {
             return false;
-        }
-
-        if !self.may_add_ident() {
-            let has_decl = if for_stmt {
-                // we check it later
-                false
-            } else {
-                body.stmts.iter().any(|stmt| matches!(stmt, Stmt::Decl(..)))
-            };
-            if has_decl {
-                log_abort!("iife: [x] Found decl");
-                return false;
-            }
         }
 
         if self.ctx.bit_ctx.contains(BitCtx::ExecutedMultipleTime) {
@@ -1036,6 +1011,27 @@ impl Optimizer<'_> {
                         return false;
                     }
                 }
+            }
+        }
+
+        if body.stmts.len() == 1 {
+            if let Stmt::Return(ReturnStmt { arg: Some(arg), .. }) = &body.stmts[0] {
+                if self.is_return_arg_simple_enough_for_iife_eval(arg) {
+                    return true;
+                }
+            }
+        }
+
+        if !self.may_add_ident() {
+            let has_decl = if for_stmt {
+                // we check it later
+                false
+            } else {
+                body.stmts.iter().any(|stmt| matches!(stmt, Stmt::Decl(..)))
+            };
+            if has_decl {
+                log_abort!("iife: [x] Found decl");
+                return false;
             }
         }
 
