@@ -43,3 +43,46 @@ test("lintSync accepts an explicit ecmascript syntax", () => {
     assert.equal(diagnostics.length, 1);
     assert.equal(diagnostics[0].ruleId, "refs");
 });
+
+const SET_STATE_IN_EFFECT_SOURCE = `
+import { useEffect, useState } from 'react';
+
+export function Mirror({ value }) {
+    const [copy, setCopy] = useState(value);
+    useEffect(() => {
+        setCopy(value);
+    }, [value]);
+    return <span>{copy}</span>;
+}
+`;
+
+const JSX_SYNTAX = { syntax: "ecmascript", jsx: true };
+
+test("lintSync reports opt-in validations only when options enable them", () => {
+    assert.deepEqual(
+        reactCompiler.lintSync(SET_STATE_IN_EFFECT_SOURCE, JSX_SYNTAX),
+        [],
+    );
+
+    const diagnostics = reactCompiler.lintSync(SET_STATE_IN_EFFECT_SOURCE, JSX_SYNTAX, {
+        environment: { validateNoSetStateInEffects: true },
+    });
+
+    assert.equal(diagnostics.length, 1);
+    assert.equal(diagnostics[0].ruleId, "set-state-in-effect");
+});
+
+test("lint (async) accepts options", async () => {
+    const options = { environment: { validateNoSetStateInEffects: true } };
+    const syncResult = reactCompiler.lintSync(SET_STATE_IN_EFFECT_SOURCE, JSX_SYNTAX, options);
+    const asyncResult = await reactCompiler.lint(SET_STATE_IN_EFFECT_SOURCE, JSX_SYNTAX, options);
+
+    assert.deepEqual(asyncResult, syncResult);
+});
+
+test("lintSync rejects unknown options", () => {
+    assert.throws(
+        () => reactCompiler.lintSync("const x = 1;", undefined, { environment: { unknown: true } }),
+        /invalid `options`/,
+    );
+});

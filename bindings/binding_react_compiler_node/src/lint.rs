@@ -1,7 +1,11 @@
 use napi::bindgen_prelude::*;
 use swc_core::ecma::parser::Syntax;
+use swc_ecma_react_compiler::PluginOptions;
 
-use crate::diagnostics::{diagnostic_from_message, Diagnostic};
+use crate::{
+    diagnostics::{diagnostic_from_message, Diagnostic},
+    options::decode_lint_options,
+};
 
 /// Matches `swc_ecma_parser::Syntax`'s own `Default` impl
 /// (`Es(EsSyntax::default())` — plain ECMAScript, no JSX/TSX/decorators) rather
@@ -41,12 +45,24 @@ fn parse_syntax_option(syntax: Option<Buffer>) -> napi::Result<Syntax> {
     }
 }
 
-fn lint_inner(code: &str, syntax: Syntax) -> Vec<Diagnostic> {
-    let result = swc_ecma_react_compiler::lint_source(
-        code,
-        syntax,
-        swc_ecma_react_compiler::default_plugin_options(),
-    );
+/// Thin napi-facing wrapper around [`decode_lint_options`]. Without
+/// `options`, the compiler defaults apply.
+fn parse_lint_options(options: Option<Buffer>) -> napi::Result<PluginOptions> {
+    match options {
+        Some(buf) => decode_lint_options(buf.as_ref())
+            .map(|options| options.into_plugin_options())
+            .map_err(|err| {
+                napi::Error::new(
+                    napi::Status::InvalidArg,
+                    format!("invalid `options`: {err}"),
+                )
+            }),
+        None => Ok(swc_ecma_react_compiler::default_plugin_options()),
+    }
+}
+
+fn lint_inner(code: &str, syntax: Syntax, options: PluginOptions) -> Vec<Diagnostic> {
+    let result = swc_ecma_react_compiler::lint_source(code, syntax, options);
 
     result
         .diagnostics
@@ -58,6 +74,8 @@ fn lint_inner(code: &str, syntax: Syntax) -> Vec<Diagnostic> {
 struct LintTask {
     code: String,
     syntax: Syntax,
+    /// Taken by `compute`, which napi calls once per task.
+    options: Option<PluginOptions>,
 }
 
 #[napi]
@@ -66,7 +84,11 @@ impl Task for LintTask {
     type Output = Vec<Diagnostic>;
 
     fn compute(&mut self) -> napi::Result<Self::Output> {
-        Ok(lint_inner(&self.code, self.syntax))
+        let options = self
+            .options
+            .take()
+            .unwrap_or_else(swc_ecma_react_compiler::default_plugin_options);
+        Ok(lint_inner(&self.code, self.syntax, options))
     }
 
     fn resolve(&mut self, _env: napi::Env, output: Self::Output) -> napi::Result<Self::JsValue> {
@@ -78,26 +100,38 @@ impl Task for LintTask {
 fn lint(
     code: String,
     syntax: Option<Buffer>,
+    options: Option<Buffer>,
     signal: Option<AbortSignal>,
 ) -> napi::Result<AsyncTask<LintTask>> {
     let syntax = parse_syntax_option(syntax)?;
+    let options = parse_lint_options(options)?;
 
     Ok(AsyncTask::with_optional_signal(
-        LintTask { code, syntax },
+        LintTask {
+            code,
+            syntax,
+            options: Some(options),
+        },
         signal,
     ))
 }
 
 #[napi]
-pub fn lint_sync(code: String, syntax: Option<Buffer>) -> napi::Result<Vec<Diagnostic>> {
+pub fn lint_sync(
+    code: String,
+    syntax: Option<Buffer>,
+    options: Option<Buffer>,
+) -> napi::Result<Vec<Diagnostic>> {
     let syntax = parse_syntax_option(syntax)?;
+    let options = parse_lint_options(options)?;
 
-    Ok(lint_inner(&code, syntax))
+    Ok(lint_inner(&code, syntax, options))
 }
 
 #[cfg(test)]
 mod tests {
     use swc_core::ecma::parser::{EsSyntax, Syntax, TsSyntax};
+    use swc_ecma_react_compiler::default_plugin_options;
 
     use super::{decode_syntax, default_syntax, lint_inner};
 
@@ -124,7 +158,7 @@ mod tests {
             }
         "#;
 
-        let diagnostics = lint_inner(source, default_syntax());
+        let diagnostics = lint_inner(source, default_syntax(), default_plugin_options());
 
         assert_eq!(diagnostics.len(), 1);
         assert_eq!(diagnostics[0].severity, "error");
@@ -134,7 +168,7 @@ mod tests {
 
     #[test]
     fn returns_empty_for_non_react_code() {
-        let diagnostics = lint_inner("const x = 1;", default_syntax());
+        let diagnostics = lint_inner("const x = 1;", default_syntax(), default_plugin_options());
 
         assert!(diagnostics.is_empty());
     }
@@ -145,16 +179,18 @@ mod tests {
     /// condition here was verified empirically against the actual compiled
     /// binary before being written as a test — not guessed. Rules not
     /// covered below either require configuration this crate deliberately
-    /// doesn't expose (`config`, `gating`: need explicit gating directives;
-    /// `purity`: `validate_no_impure_functions_in_render` defaults to
-    /// `false` upstream) or need more investigation to find a reliable
-    /// trigger (`error-boundaries`, `static-components`,
-    /// `set-state-in-effect`, `incompatible-library`).
+    /// doesn't expose (`config`, `gating`: need explicit gating directives),
+    /// need an `environment` validation that is off by default (see
+    /// `opt_in_validations`: `purity`, `static-components`,
+    /// `set-state-in-effect`), or need more investigation to find a
+    /// reliable trigger (`error-boundaries`, `incompatible-library`).
     mod documented_rule_coverage {
+        use swc_ecma_react_compiler::default_plugin_options;
+
         use super::{lint_inner, tsx_syntax};
 
         fn assert_fires(source: &str, expected_rule_id: &str) {
-            let diagnostics = lint_inner(source, tsx_syntax());
+            let diagnostics = lint_inner(source, tsx_syntax(), default_plugin_options());
 
             assert!(
                 diagnostics
@@ -230,6 +266,98 @@ mod tests {
                 }
                 "#,
                 "unsupported-syntax",
+            );
+        }
+    }
+
+    /// Rules that the compiler reports only when the matching `environment`
+    /// validation is on. `eslint-plugin-react-hooks` turns these validations
+    /// on, so `lint` must accept them through its `options` argument.
+    mod opt_in_validations {
+        use swc_ecma_react_compiler::default_plugin_options;
+
+        use super::{lint_inner, tsx_syntax};
+        use crate::options::decode_lint_options;
+
+        fn rule_ids(source: &str, options_json: &str) -> Vec<String> {
+            let options = decode_lint_options(options_json.as_bytes())
+                .expect("valid options")
+                .into_plugin_options();
+
+            lint_inner(source, tsx_syntax(), options)
+                .into_iter()
+                .filter_map(|d| d.rule_id)
+                .collect()
+        }
+
+        fn default_rule_ids(source: &str) -> Vec<String> {
+            lint_inner(source, tsx_syntax(), default_plugin_options())
+                .into_iter()
+                .filter_map(|d| d.rule_id)
+                .collect()
+        }
+
+        const SET_STATE_IN_EFFECT: &str = r#"
+            import { useEffect, useState } from 'react';
+
+            export function Mirror({ value }) {
+                const [copy, setCopy] = useState(value);
+                useEffect(() => {
+                    setCopy(value);
+                }, [value]);
+                return <span>{copy}</span>;
+            }
+        "#;
+
+        const STATIC_COMPONENTS: &str = r#"
+            export function Item({ label }) {
+                function Row() {
+                    return <li>{label}</li>;
+                }
+                return <Row />;
+            }
+        "#;
+
+        const PURITY: &str = r#"
+            export function Clock() {
+                const now = Date.now();
+                return <span>{now}</span>;
+            }
+        "#;
+
+        #[test]
+        fn set_state_in_effect() {
+            assert!(default_rule_ids(SET_STATE_IN_EFFECT).is_empty());
+            assert_eq!(
+                rule_ids(
+                    SET_STATE_IN_EFFECT,
+                    r#"{ "environment": { "validateNoSetStateInEffects": true } }"#
+                ),
+                ["set-state-in-effect"]
+            );
+        }
+
+        #[test]
+        fn static_components() {
+            assert!(default_rule_ids(STATIC_COMPONENTS).is_empty());
+            assert_eq!(
+                rule_ids(
+                    STATIC_COMPONENTS,
+                    r#"{ "environment": { "validateStaticComponents": true } }"#
+                ),
+                ["static-components"]
+            );
+        }
+
+        #[test]
+        fn purity() {
+            assert!(default_rule_ids(PURITY).is_empty());
+            assert_eq!(
+                rule_ids(
+                    PURITY,
+                    r#"{ "environment": { "validateNoImpureFunctionsInRender": true } }"#
+                ),
+                ["purity"]
             );
         }
     }

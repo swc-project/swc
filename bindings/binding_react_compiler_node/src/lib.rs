@@ -12,6 +12,7 @@ use backtrace::Backtrace;
 
 mod diagnostics;
 mod lint;
+mod options;
 mod support;
 
 #[napi_derive::module_init]
