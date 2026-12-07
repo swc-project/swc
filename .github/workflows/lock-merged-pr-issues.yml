@@ -1,23 +1,73 @@
 name: "Lock merged PR and closed issues"
 
+# GitHub restricts `pull_request_target` on public repositories by default
+# (https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target),
+# so a `pull_request_target` trigger fails at startup. A merge into `main`
+# also creates a push to `main`. That push runs only default-branch code with
+# a write token, and each pushed commit is mapped back to the PR it merged.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches:
+      - main
 
 permissions: {}
 
 jobs:
+  find-merged-prs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    if: github.repository_owner == 'swc-project'
+    outputs:
+      numbers: ${{ steps.find.outputs.numbers }}
+    steps:
+      - name: Find pull requests merged by this push
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          # A push can contain several commits, for example from a rebase
+          # merge. A commit without a merged PR comes from a direct push. The
+          # commit-to-PR association can appear a little after the push, so
+          # each lookup is retried.
+          numbers="$(jq -r '.commits[].id' "${GITHUB_EVENT_PATH}" | while read -r sha; do
+            for attempt in 1 2 3; do
+              found="$(gh api "/repos/${REPOSITORY}/commits/${sha}/pulls" \
+                | jq -r --arg sha "${sha}" \
+                  '.[] | select(.merged_at != null and .base.ref == "main" and .merge_commit_sha == $sha) | .number')"
+              if [ -n "${found}" ] || [ "${attempt}" -eq 3 ]; then
+                break
+              fi
+              sleep 10
+            done
+            if [ -n "${found}" ]; then
+              echo "${found}"
+            fi
+          done | jq -cs 'unique')"
+
+          echo "Merged pull requests: ${numbers}"
+          echo "numbers=${numbers}" >> "${GITHUB_OUTPUT}"
+
   lock-merged-pr-and-issues:
     runs-on: ubuntu-latest
     permissions:
       issues: write
       pull-requests: write
-    if: github.repository_owner == 'swc-project' && github.event.pull_request.merged == true
+    needs: find-merged-prs
+    if: needs.find-merged-prs.outputs.numbers != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        pr: ${{ fromJSON(needs.find-merged-prs.outputs.numbers) }}
     steps:
       - name: Lock the merged pull request and closed issues
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_NUMBER: ${{ matrix.pr }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
