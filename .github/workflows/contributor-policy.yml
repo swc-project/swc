@@ -1,28 +1,34 @@
 name: Contributor policy
 
+# GitHub restricts `pull_request_target` on public repositories by default
+# (https://gh.io/securely-using-pull_request_target#default-policy-for-pull_request_target).
+# Since that change, a per-PR trigger fails at startup and never closes PRs.
+# A schedule scans all open PRs instead. It runs only default-branch code and
+# never receives a contributor-controlled payload. The limitation is latency:
+# a PR stays open until the next scan, which GitHub can delay.
 on:
-  pull_request_target:
-    types: [opened, reopened, synchronize]
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: contributor-policy-${{ github.event.pull_request.number }}
+  group: contributor-policy
   cancel-in-progress: false
 
 jobs:
   enforce:
-    if: github.repository == 'swc-project/swc'
+    # A manual run on another branch must not use the write token.
+    if: github.repository == 'swc-project/swc' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
-      # Only trusted default-branch files may run with the write token. Never
-      # check out the PR head, merge ref, or a contributor-selected base branch.
+      # Only trusted default-branch files may run with the write token.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |

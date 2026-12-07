@@ -25,6 +25,87 @@ export async function runPolicy({
   // Validate the complete file before making any GitHub changes. A broken group
   // must not silently disappear and close otherwise trusted contributors' PRs.
   const contributors = parseContributors(source);
+  return enforcePullRequest({
+    number,
+    contributors,
+    client,
+    closeUntrusted,
+    getPermission: (login) => client.getPermission(login),
+  });
+}
+
+/**
+ * Event names that run the scheduled scan of all open pull requests.
+ *
+ * GitHub restricts `pull_request_target` on public repositories by default, so
+ * the closing workflow cannot rely on per-PR events. A schedule runs only
+ * default-branch code and never receives a contributor-controlled payload.
+ */
+export const SCAN_EVENTS = Object.freeze(["schedule", "workflow_dispatch"]);
+
+/**
+ * Check every open PR and close those whose live author is not allowed.
+ *
+ * The list response already contains each author, so allowed authors cost no
+ * extra request, and permission lookups are cached per login. This keeps a
+ * frequent schedule within the `GITHUB_TOKEN` rate limit. One failed PR does
+ * not stop the scan; the failures are returned so the run fails visibly.
+ */
+export async function runScan({ eventName, source, client }) {
+  if (!SCAN_EVENTS.includes(eventName)) {
+    throw new Error(
+      `Only ${SCAN_EVENTS.join(" or ")} may scan open pull requests`
+    );
+  }
+  const contributors = parseContributors(source);
+  const permissions = new Map();
+  const getPermission = (login) => {
+    const key = login.toLowerCase();
+    if (!permissions.has(key))
+      permissions.set(key, client.getPermission(login));
+    return permissions.get(key);
+  };
+
+  let checked = 0;
+  // Denied PRs were closed, or a maintainer closed them during the scan.
+  const denied = [];
+  const errors = [];
+  for await (const pr of client.listOpenPullRequests()) {
+    checked++;
+    try {
+      const decision = await checkContributor({
+        author: pr.user,
+        contributors,
+        getPermission,
+      });
+      if (decision.allowed) continue;
+      // Recheck the live PR before writing; the list may already be stale.
+      const result = await enforcePullRequest({
+        number: pr.number,
+        contributors,
+        client,
+        closeUntrusted: true,
+        getPermission,
+      });
+      if (!result.allowed && result.reason === Reason.UNLISTED)
+        denied.push({ number: result.number, author: result.author });
+    } catch (error) {
+      errors.push({ number: pr?.number, error: error.message });
+    }
+  }
+  return { checked, denied, errors };
+}
+
+/** Check the live PR author and optionally close a denied, still-open PR. */
+async function enforcePullRequest({
+  number,
+  contributors,
+  client,
+  closeUntrusted,
+  getPermission,
+}) {
+  if (!Number.isSafeInteger(number) || number <= 0)
+    throw new Error("A pull request number is required");
   const pr = await client.getPullRequest(number);
   assertState(pr);
   if (pr.state === "closed")
@@ -32,7 +113,7 @@ export async function runPolicy({
   const decision = await checkContributor({
     author: pr.user,
     contributors,
-    getPermission: (login) => client.getPermission(login),
+    getPermission,
   });
   const result = { ...decision, number, author: pr.user.login };
   if (decision.allowed || !closeUntrusted) return result;
