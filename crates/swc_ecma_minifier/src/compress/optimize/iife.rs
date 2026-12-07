@@ -508,7 +508,10 @@ impl Optimizer<'_> {
                 if self.ctx.bit_ctx.contains(BitCtx::DontUsePrependNorAppend)
                     && !f.params.is_empty()
                 {
-                    log_abort!("iife: We don't invoke IIFE with params in function params");
+                    log_abort!(
+                        "iife: We don't invoke IIFE with params where statements cannot be \
+                         prepended"
+                    );
                     return false;
                 }
 
@@ -539,7 +542,10 @@ impl Optimizer<'_> {
                 if self.ctx.bit_ctx.contains(BitCtx::DontUsePrependNorAppend)
                     && !f.function.params.is_empty()
                 {
-                    log_abort!("iife: We don't invoke IIFE with params in function params");
+                    log_abort!(
+                        "iife: We don't invoke IIFE with params where statements cannot be \
+                         prepended"
+                    );
                     return false;
                 }
 
