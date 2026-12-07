@@ -178,25 +178,26 @@ for (const scenario of benchmarkScenarios) {
   });
 }
 
-test("closure is serial, event-driven, and runs only trusted default-branch code", async () => {
+test("closure is a serial scheduled scan that runs only trusted default-branch code", async () => {
   const document = await workflow("contributor-policy");
-  assert.deepEqual(document.on, {
-    pull_request_target: { types: ["opened", "reopened", "synchronize"] },
-  });
+  // `pull_request_target` fails at startup under GitHub's default policy.
+  assert.deepEqual(Object.keys(document.on).sort(), [
+    "schedule",
+    "workflow_dispatch",
+  ]);
+  assert.equal(document.on.schedule.length, 1);
+  assert.equal(document.concurrency.group, "contributor-policy");
   assert.equal(document.concurrency["cancel-in-progress"], false);
-  assert(
-    document.concurrency.group.includes("github.event.pull_request.number")
-  );
   const job = document.jobs.enforce;
-  assert.equal(job.if, "github.repository == 'swc-project/swc'");
+  assert.equal(
+    job.if,
+    "github.repository == 'swc-project/swc' && github.ref == 'refs/heads/main'"
+  );
   assert.deepEqual(job.permissions, {
     contents: "read",
     "pull-requests": "write",
   });
-  assert.equal(
-    job.steps[0].with.ref,
-    "${{ github.event.repository.default_branch }}"
-  );
+  assert.equal(job.steps[0].with.ref, undefined);
   assert.equal(job.steps[0].with["persist-credentials"], false);
   assert.equal(job.steps[1].uses, "./.github/actions/contributor-policy");
   assert.equal(job.steps[1].with["close-untrusted"], "true");

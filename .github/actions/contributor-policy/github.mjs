@@ -44,6 +44,19 @@ export class GitHubClient {
     return response.json();
   }
 
+  /** Yield every open pull request, oldest first, across all pages. */
+  async *listOpenPullRequests() {
+    for (let page = 1; ; page++) {
+      const pulls = await this.request(
+        `/pulls?state=open&sort=created&direction=asc&per_page=100&page=${page}`
+      );
+      if (!Array.isArray(pulls))
+        throw new Error("GitHub returned an invalid pull request list");
+      yield* pulls;
+      if (pulls.length < 100) return;
+    }
+  }
+
   getPullRequest(number) {
     return this.request(`/pulls/${number}`);
   }
