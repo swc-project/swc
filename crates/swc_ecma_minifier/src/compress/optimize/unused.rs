@@ -109,10 +109,16 @@ impl Optimizer<'_> {
         }
 
         if let Some(id) = get_ids_of_pat(name).first() {
+            // All bindings of an exported declaration are exported, so the
+            // first binding decides for the whole pattern.
+            //
+            // `DECLARED_AS_FOR_INIT` is not checked here: it is a flag of one
+            // variable, not of this declaration, so it can also be set when a
+            // later `for (var k in ...)` redeclares a binding of this pattern.
+            // `take_ident_of_pat_if_unused` checks it for each binding through
+            // `may_remove_ident`.
             if let Some(usage) = self.data.vars.get(id) {
-                if usage.flags.intersects(
-                    VarUsageInfoFlags::EXPORTED | VarUsageInfoFlags::DECLARED_AS_FOR_INIT,
-                ) {
+                if usage.flags.contains(VarUsageInfoFlags::EXPORTED) {
                     return;
                 }
             }
