@@ -2086,8 +2086,8 @@
         }
         // Return a string summary of the token for node.js console.log
         [Symbol.for("nodejs.util.inspect.custom")](_depth, options) {
-            let quote = "string" == typeof this.value && this.value.includes("`") ? "'" : "`", value = `${quote}${this.value}${quote}`;
-            return `${options.stylize("[AST_Token", "special")} ${value} at ${this.line}:${this.col}${options.stylize("]", "special")}`;
+            let special = (str)=>options.stylize(str, "special"), quote = "string" == typeof this.value && this.value.includes("`") ? "'" : "`", value = `${quote}${this.value}${quote}`;
+            return `${special("[AST_Token")} ${value} at ${this.line}:${this.col}${special("]")}`;
         }
         get nlb() {
             return !!(0b0001 & this.flags);
