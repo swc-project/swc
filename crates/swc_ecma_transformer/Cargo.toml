@@ -24,8 +24,8 @@ swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast" }
 swc_ecma_compat_regexp = { version = "11.1.0", path = "../swc_ecma_compat_regexp" }
 swc_ecma_hooks = { version = "3.0.0", path = "../swc_ecma_hooks" }
 swc_ecma_regexp = { version = "1.1.1", path = "../swc_ecma_regexp" }
-swc_ecma_transforms_base = { version = "52.0.3", path = "../swc_ecma_transforms_base" }
-swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils" }
+swc_ecma_transforms_base = { version = "52.0.4", path = "../swc_ecma_transforms_base" }
+swc_ecma_utils = { version = "37.1.2", path = "../swc_ecma_utils" }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", features = [
   "path",
 ] }

@@ -35,7 +35,7 @@ swc_atoms               = { version = "11.0.0", path = "../swc_atoms", default-f
 swc_common              = { version = "28.0.0", path = "../swc_common" }
 swc_ecma_ast            = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_codegen_macros = { version = "3.0.0", path = "../swc_ecma_codegen_macros", default-features = false }
-swc_ecma_utils          = { version = "37.1.1", path = "../swc_ecma_utils" }
+swc_ecma_utils          = { version = "37.1.2", path = "../swc_ecma_utils" }
 
 [dev-dependencies]
 base64                    = { workspace = true, default-features = false }

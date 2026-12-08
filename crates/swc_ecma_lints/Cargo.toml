@@ -6,7 +6,7 @@ include     = ["Cargo.toml", "src/**/*.rs"]
 license     = { workspace = true }
 name        = "swc_ecma_lints"
 repository  = { workspace = true }
-version     = "39.0.0"
+version     = "39.0.1"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
@@ -32,13 +32,13 @@ swc_config = { version = "7.0.0", path = "../swc_config", default-features = fal
 swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", features = [
   "serde",
 ] }
-swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_utils = { version = "37.1.2", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 
 [dev-dependencies]
 codspeed-criterion-compat = { workspace = true }
 swc_ecma_parser           = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false }
-swc_ecma_transforms_base  = { version = "52.0.3", path = "../swc_ecma_transforms_base", default-features = false }
+swc_ecma_transforms_base  = { version = "52.0.4", path = "../swc_ecma_transforms_base", default-features = false }
 swc_malloc                = { version = "2.0.0", path = "../swc_malloc", default-features = false }
 testing                   = { version = "29.0.0", path = "../testing", default-features = false }
 

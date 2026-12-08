@@ -15,4 +15,4 @@ version       = "48.0.1"
 swc_common           = { version = "28.0.0", path = "../swc_common", default-features = false }
 swc_ecma_ast         = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_transformer = { version = "24.1.0", path = "../swc_ecma_transformer" }
-swc_ecma_utils       = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_utils       = { version = "37.1.2", path = "../swc_ecma_utils", default-features = false }

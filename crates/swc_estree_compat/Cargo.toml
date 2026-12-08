@@ -32,7 +32,7 @@ swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", default-features 
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
-swc_ecma_utils = { version = "37.1.1", path = "../swc_ecma_utils", default-features = false }
+swc_ecma_utils = { version = "37.1.2", path = "../swc_ecma_utils", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 swc_estree_ast = { version = "29.0.0", path = "../swc_estree_ast", default-features = false, features = [
   "serde-impl",
@@ -43,10 +43,10 @@ swc_node_comments = { version = "29.0.0", path = "../swc_node_comments/", defaul
 codspeed-criterion-compat = { workspace = true }
 pretty_assertions         = { workspace = true, default-features = false }
 
-swc                 = { version = "83.0.4", path = "../swc", default-features = false }
+swc                 = { version = "83.0.5", path = "../swc", default-features = false }
 swc_ecma_ast        = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_parser     = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false }
-swc_ecma_transforms = { version = "66.0.2", path = "../swc_ecma_transforms/", default-features = false }
+swc_ecma_transforms = { version = "66.0.3", path = "../swc_ecma_transforms/", default-features = false }
 testing             = { version = "29.0.0", path = "../testing", default-features = false }
 walkdir             = { workspace = true, default-features = false }
 
