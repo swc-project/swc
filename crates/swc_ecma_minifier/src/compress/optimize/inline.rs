@@ -21,7 +21,10 @@ use crate::{
         alias::{collect_infects_from, AliasConfig},
         analyzer::storage::Storage,
     },
-    util::{idents_used_by, idents_used_by_ignoring_nested, size::SizeWithCtxt},
+    util::{
+        idents_used_by, idents_used_by_ignoring_nested,
+        size::{Size, SizeWithCtxt},
+    },
 };
 
 /// Methods related to option `inline`.
@@ -956,7 +959,12 @@ impl Optimizer<'_> {
     }
 }
 
-fn is_arrow_simple_enough_for_copy(e: &ArrowExpr) -> Option<u8> {
+/// Returns the estimated cost of copying the body of `e` to each call site,
+/// or [None] if the body must not be copied.
+///
+/// The caller copies the arrow function only if the cost is small, so the
+/// cost must grow with the printed size of the body.
+fn is_arrow_simple_enough_for_copy(e: &ArrowExpr) -> Option<usize> {
     if e.is_async || e.is_generator {
         return None;
     }
@@ -969,9 +977,13 @@ fn is_arrow_simple_enough_for_copy(e: &ArrowExpr) -> Option<u8> {
     }
 }
 
-fn is_arrow_body_simple_enough_for_copy(e: &Expr) -> Option<u8> {
+fn is_arrow_body_simple_enough_for_copy(e: &Expr) -> Option<usize> {
     match e {
-        Expr::Ident(..) | Expr::Lit(..) => return Some(1),
+        Expr::Ident(..) => return Some(1),
+        // A literal is copied to each call site, so its cost is its printed
+        // size. Otherwise, a large string literal is duplicated at every call
+        // site. See https://github.com/swc-project/swc/issues/12891
+        Expr::Lit(lit) => return Some(lit.size().max(1)),
         Expr::Member(MemberExpr { obj, prop, .. }) if !prop.is_computed() => {
             return Some(is_arrow_body_simple_enough_for_copy(obj)? + 2)
         }
@@ -1000,7 +1012,7 @@ fn is_arrow_body_simple_enough_for_copy(e: &Expr) -> Option<u8> {
     None
 }
 
-fn is_block_stmt_of_fn_simple_enough_for_copy(b: &FunctionBody) -> Option<u8> {
+fn is_block_stmt_of_fn_simple_enough_for_copy(b: &FunctionBody) -> Option<usize> {
     if b.stmts.len() == 1 {
         if let Stmt::Return(ret) = &b.stmts[0] {
             return ret
