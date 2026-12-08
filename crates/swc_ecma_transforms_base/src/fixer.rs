@@ -998,6 +998,11 @@ impl VisitMut for Fixer<'_> {
             // `(new Foo)`bar`` tags with the constructed value, but
             // `new Foo`bar`` tags `Foo` and then constructs the result.
             | Expr::New(..)
+            // `(await g())`x`` tags with the awaited value, but
+            // `await g()`x`` tags with `g()` and then awaits the result.
+            // `yield` has the same problem.
+            | Expr::Await(..)
+            | Expr::Yield(..)
             | Expr::Fn(..)
             | Expr::Assign(..)
             | Expr::Unary(..)
@@ -1873,6 +1878,21 @@ var store = global[SHARED] || (global[SHARED] = {});
     identical!(member_new_exp_2, "new ctor().property");
 
     identical!(member_tagged_tpl, "tag``.foo");
+
+    identical!(
+        issue_12893_await_call_tag,
+        "async function f(g) {\n    return (await g())`x`;\n}"
+    );
+
+    identical!(
+        issue_12893_await_tag,
+        "async function f(g) {\n    return (await g)`x`;\n}"
+    );
+
+    identical!(
+        issue_12893_yield_tag,
+        "function* f(g) {\n    return (yield g)`x`;\n}"
+    );
 
     identical!(member_arrow_expr_1, "(a => a).foo");
 
