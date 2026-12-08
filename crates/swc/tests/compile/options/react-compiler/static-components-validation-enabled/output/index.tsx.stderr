@@ -1,0 +1,9 @@
+  x [ReactCompiler] StaticComponents: Cannot create components during render. Components created during render will reset their state each time they are created. Declare components outside of render
+   ,-[$DIR/tests/compile/options/react-compiler/static-components-validation-enabled/input/index.tsx:7:1]
+ 4 |   function Row() {
+ 5 |     return <li>{label}</li>;
+ 6 |   }
+ 7 |   return <Row />;
+   :          ^^^
+ 8 | }
+   `----

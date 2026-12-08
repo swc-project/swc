@@ -174,3 +174,88 @@ fn react_compiler_config_environment_validation_flags() {
     assert_eq!(environment.validate_hooks_usage, Some(false));
     assert_eq!(environment.enable_function_outlining, None);
 }
+
+#[test]
+fn react_compiler_config_environment_eslint_plugin_validation_flags() {
+    // The validation options that `eslint-plugin-react-hooks` 7.1.1 sets and
+    // that are off by default in the compiler.
+    let config = transform_config(
+        r#"{
+            "jsc": {
+                "transform": {
+                    "reactCompiler": {
+                        "environment": {
+                            "validateNoSetStateInEffects": true,
+                            "validateStaticComponents": true,
+                            "validateNoImpureFunctionsInRender": true,
+                            "validateNoJSXInTryStatements": true,
+                            "validateNoFreezingKnownMutableFunctions": true,
+                            "validateNoDerivedComputationsInEffects": true,
+                            "validateNoCapitalizedCalls": []
+                        }
+                    }
+                }
+            }
+        }"#,
+    );
+
+    let Some(BoolOr::Data(config)) = config.react_compiler.into_inner() else {
+        panic!("expected object config");
+    };
+    let environment = config.environment.expect("expected environment config");
+
+    assert_eq!(environment.validate_no_set_state_in_effects, Some(true));
+    assert_eq!(environment.validate_static_components, Some(true));
+    assert_eq!(
+        environment.validate_no_impure_functions_in_render,
+        Some(true)
+    );
+    assert_eq!(environment.validate_no_jsx_in_try_statements, Some(true));
+    assert_eq!(
+        environment.validate_no_freezing_known_mutable_functions,
+        Some(true)
+    );
+    assert_eq!(
+        environment.validate_no_derived_computations_in_effects,
+        Some(true)
+    );
+    assert_eq!(environment.validate_no_capitalized_calls, Some(vec![]));
+    assert_eq!(environment.validate_hooks_usage, None);
+
+    #[cfg(feature = "react-compiler")]
+    {
+        let mut options = swc_ecma_react_compiler::default_plugin_options();
+        environment.apply_to(&mut options);
+        let environment = &options.environment;
+
+        assert!(environment.validate_no_set_state_in_effects);
+        assert!(environment.validate_static_components);
+        assert!(environment.validate_no_impure_functions_in_render);
+        assert!(environment.validate_no_jsx_in_try_statements);
+        assert!(environment.validate_no_freezing_known_mutable_functions);
+        assert!(environment.validate_no_derived_computations_in_effects);
+        assert_eq!(environment.validate_no_capitalized_calls, Some(vec![]));
+        // Unset options keep the compiler defaults.
+        assert!(environment.validate_hooks_usage);
+        assert!(environment.enable_function_outlining);
+    }
+}
+
+#[test]
+fn react_compiler_config_environment_rejects_camel_case_jsx_name() {
+    // Babel spells this option `validateNoJSXInTryStatements`; only that
+    // spelling is accepted.
+    let result = parse_swcrc(
+        r#"{
+            "jsc": {
+                "transform": {
+                    "reactCompiler": {
+                        "environment": { "validateNoJsxInTryStatements": true }
+                    }
+                }
+            }
+        }"#,
+    );
+
+    assert!(result.is_err());
+}

@@ -2139,6 +2139,54 @@ pub struct ReactCompilerEnvironmentConfig {
     /// interacts with `reactCompiler.eslintSuppressionRules`.
     #[serde(default)]
     pub validate_hooks_usage: Option<bool>,
+
+    /// Report synchronous `setState` calls in an effect body. Maps to the
+    /// compiler's `environment.validate_no_set_state_in_effects` (default
+    /// `false`). Backs the `set-state-in-effect` rule of
+    /// `eslint-plugin-react-hooks`.
+    #[serde(default)]
+    pub validate_no_set_state_in_effects: Option<bool>,
+
+    /// Report components that are created during render. Maps to the
+    /// compiler's `environment.validate_static_components` (default
+    /// `false`). Backs the `static-components` rule of
+    /// `eslint-plugin-react-hooks`.
+    #[serde(default)]
+    pub validate_static_components: Option<bool>,
+
+    /// Report calls to known impure functions, such as `Date.now()`, during
+    /// render. Maps to the compiler's
+    /// `environment.validate_no_impure_functions_in_render` (default
+    /// `false`). Backs the `purity` rule of `eslint-plugin-react-hooks`.
+    #[serde(default)]
+    pub validate_no_impure_functions_in_render: Option<bool>,
+
+    /// Report JSX inside a `try` statement. Maps to the compiler's
+    /// `environment.validate_no_jsx_in_try_statements` (default `false`).
+    #[serde(default, rename = "validateNoJSXInTryStatements")]
+    pub validate_no_jsx_in_try_statements: Option<bool>,
+
+    /// Report functions that mutate known mutable values and that are
+    /// passed where the value is frozen. Maps to the compiler's
+    /// `environment.validate_no_freezing_known_mutable_functions` (default
+    /// `false`).
+    #[serde(default)]
+    pub validate_no_freezing_known_mutable_functions: Option<bool>,
+
+    /// Report values that an effect derives from props or state and stores
+    /// in state. Maps to the compiler's
+    /// `environment.validate_no_derived_computations_in_effects` (default
+    /// `false`).
+    #[serde(default)]
+    pub validate_no_derived_computations_in_effects: Option<bool>,
+
+    /// Report calls to capitalized functions, which are probably components,
+    /// during render. The list contains the capitalized names that are
+    /// allowed. Maps to the compiler's
+    /// `environment.validate_no_capitalized_calls` (default `null`, which
+    /// disables the validation). `eslint-plugin-react-hooks` sets `[]`.
+    #[serde(default)]
+    pub validate_no_capitalized_calls: Option<Vec<String>>,
 }
 
 #[cfg(feature = "react-compiler")]
@@ -2160,6 +2208,31 @@ impl ReactCompilerEnvironmentConfig {
         }
         if let Some(validate_hooks_usage) = self.validate_hooks_usage {
             options.environment.validate_hooks_usage = validate_hooks_usage;
+        }
+        if let Some(validate) = self.validate_no_set_state_in_effects {
+            options.environment.validate_no_set_state_in_effects = validate;
+        }
+        if let Some(validate) = self.validate_static_components {
+            options.environment.validate_static_components = validate;
+        }
+        if let Some(validate) = self.validate_no_impure_functions_in_render {
+            options.environment.validate_no_impure_functions_in_render = validate;
+        }
+        if let Some(validate) = self.validate_no_jsx_in_try_statements {
+            options.environment.validate_no_jsx_in_try_statements = validate;
+        }
+        if let Some(validate) = self.validate_no_freezing_known_mutable_functions {
+            options
+                .environment
+                .validate_no_freezing_known_mutable_functions = validate;
+        }
+        if let Some(validate) = self.validate_no_derived_computations_in_effects {
+            options
+                .environment
+                .validate_no_derived_computations_in_effects = validate;
+        }
+        if self.validate_no_capitalized_calls.is_some() {
+            options.environment.validate_no_capitalized_calls = self.validate_no_capitalized_calls;
         }
     }
 }

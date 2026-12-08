@@ -988,6 +988,63 @@ export interface ReactCompilerEnvironmentConfig {
    * Defaults to `true`.
    */
   validateHooksUsage?: boolean;
+
+  /**
+   * Report synchronous `setState` calls in an effect body. Backs the
+   * `set-state-in-effect` rule of `eslint-plugin-react-hooks`.
+   *
+   * Defaults to `false`.
+   */
+  validateNoSetStateInEffects?: boolean;
+
+  /**
+   * Report components that are created during render. Backs the
+   * `static-components` rule of `eslint-plugin-react-hooks`.
+   *
+   * Defaults to `false`.
+   */
+  validateStaticComponents?: boolean;
+
+  /**
+   * Report calls to known impure functions, such as `Date.now()`, during
+   * render. Backs the `purity` rule of `eslint-plugin-react-hooks`.
+   *
+   * Defaults to `false`.
+   */
+  validateNoImpureFunctionsInRender?: boolean;
+
+  /**
+   * Report JSX inside a `try` statement.
+   *
+   * Defaults to `false`.
+   */
+  validateNoJSXInTryStatements?: boolean;
+
+  /**
+   * Report functions that mutate known mutable values and that are passed
+   * where the value is frozen.
+   *
+   * Defaults to `false`.
+   */
+  validateNoFreezingKnownMutableFunctions?: boolean;
+
+  /**
+   * Report values that an effect derives from props or state and stores in
+   * state.
+   *
+   * Defaults to `false`.
+   */
+  validateNoDerivedComputationsInEffects?: boolean;
+
+  /**
+   * Report calls to capitalized functions, which are probably components,
+   * during render. The list contains the capitalized names that are
+   * allowed. `null` disables the validation. `eslint-plugin-react-hooks`
+   * sets `[]`.
+   *
+   * Defaults to `null`.
+   */
+  validateNoCapitalizedCalls?: string[] | null;
 }
 
 export interface ReactCompilerGatingConfig {
