@@ -18,7 +18,7 @@ use crate::{
         BitCtx,
     },
     option::PureGetterOption,
-    program_data::{ScopeData, VarUsageInfoFlags},
+    program_data::{ScopeData, VarUsageInfo, VarUsageInfoFlags},
     usage_analyzer::{analyzer::storage::Storage, util::is_global_var_with_pure_property_access},
 };
 
@@ -63,7 +63,8 @@ impl Optimizer<'_> {
 
                     if var.name.is_invalid() {
                         report_change!("unused: Removing an unused variable declarator");
-                        let side_effects = self.ignore_return_value(init).map(Box::new);
+                        let side_effects =
+                            self.ignore_return_value_of_unused_init(init).map(Box::new);
                         if let Some(e) = side_effects {
                             *storage_for_side_effects = Some(e);
                         }
@@ -248,7 +249,7 @@ impl Optimizer<'_> {
                         }
                     }
 
-                    let ret = self.ignore_return_value(e);
+                    let ret = self.ignore_return_value_of_unused_init(e);
                     if let Some(ret) = ret {
                         *e = ret;
                     } else {
@@ -851,15 +852,7 @@ impl Optimizer<'_> {
             }
 
             if let Some(var) = self.data.vars.get(&i.to_id()) {
-                // technically this is inline
-                if !var.flags.intersects(
-                    VarUsageInfoFlags::INLINE_PREVENTED.union(VarUsageInfoFlags::EXPORTED),
-                ) && var.usage_count == 0
-                    && var.flags.contains(VarUsageInfoFlags::DECLARED)
-                    && (!var.flags.contains(VarUsageInfoFlags::DECLARED_AS_FN_PARAM)
-                        || !self.data.used_arguments(i.ctxt)
-                        || self.ctx.expr_ctx.in_strict)
-                {
+                if self.can_drop_assignment_to_var(i, var, 0) {
                     report_change!(
                         "unused: Dropping assignment to var '{}{:?}', which is never used",
                         i.id.sym,
@@ -884,6 +877,28 @@ impl Optimizer<'_> {
                 }
             }
         }
+    }
+
+    /// Returns `true` if assignments to `i` can be dropped once
+    /// `removed_read_count` reads of `i` are removed from the program.
+    ///
+    /// `var` is the usage information of `i`. The caller must check
+    /// [Optimizer::may_remove_ident] and the `eval` and `with` flags of the
+    /// scope of `i`.
+    pub(super) fn can_drop_assignment_to_var(
+        &self,
+        i: &Ident,
+        var: &VarUsageInfo,
+        removed_read_count: u32,
+    ) -> bool {
+        // technically this is inline
+        !var.flags
+            .intersects(VarUsageInfoFlags::INLINE_PREVENTED.union(VarUsageInfoFlags::EXPORTED))
+            && var.usage_count == removed_read_count
+            && var.flags.contains(VarUsageInfoFlags::DECLARED)
+            && (!var.flags.contains(VarUsageInfoFlags::DECLARED_AS_FN_PARAM)
+                || !self.data.used_arguments(i.ctxt)
+                || self.ctx.expr_ctx.in_strict)
     }
 
     pub(super) fn drop_empty_constructors(&self, n: &mut Class) {

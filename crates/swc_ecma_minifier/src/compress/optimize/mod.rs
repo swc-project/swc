@@ -54,6 +54,7 @@ mod static_alias;
 mod strings;
 mod unsafes;
 mod unused;
+mod unused_init;
 mod util;
 
 pub(crate) use static_alias::StaticAliasState;
