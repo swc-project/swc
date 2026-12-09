@@ -177,6 +177,11 @@ impl VarUsageInfo {
         !self.infects_to.is_empty()
     }
 
+    /// The variables whose values can flow into this variable.
+    pub(crate) fn infected_by(&self) -> impl Iterator<Item = &Id> {
+        self.infects_to.iter().map(|(id, _)| id)
+    }
+
     /// Whether the binding's value may change after initialization.
     pub(crate) fn may_change(&self) -> bool {
         self.flags

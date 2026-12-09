@@ -54,10 +54,12 @@ mod static_alias;
 mod strings;
 mod unsafes;
 mod unused;
+mod unused_cascade;
 mod unused_init;
 mod util;
 
 pub(crate) use static_alias::StaticAliasState;
+use unused_cascade::RemovedReads;
 
 /// This pass is similar to `node.optimize` of terser.
 pub(super) fn optimizer<'a>(
@@ -99,6 +101,7 @@ pub(super) fn optimizer<'a>(
         mode,
         functions: Default::default(),
         static_alias_state,
+        removed_reads: Default::default(),
     }
 }
 
@@ -245,6 +248,10 @@ struct Optimizer<'a> {
     /// State for static alias optimization (unsafe_hoist_static_method_alias
     /// and unsafe_hoist_global_objects_alias options).
     static_alias_state: &'a mut StaticAliasState,
+
+    /// Reads that this pass removed together with dropped initializers of
+    /// unused variables. See [unused_cascade].
+    removed_reads: RemovedReads,
 }
 
 #[derive(Default)]
@@ -456,6 +463,7 @@ impl Optimizer<'_> {
         Vec<T>: VisitMutWith<Self> + VisitWith<UsageAnalyzer<ProgramData>> + VisitWith<AssertValid>,
     {
         let mut use_asm = false;
+        let removed_reads_version = self.removed_reads.version();
         let prepend_stmts = self.prepend_stmts.take();
         let append_stmts = self.append_stmts.take();
 
@@ -559,6 +567,12 @@ impl Optimizer<'_> {
         }
 
         // stmts.extend(self.append_stmts.drain(..).map(T::from));
+
+        // Only when this statement list removed reads. Otherwise no declaration
+        // in this list can become unused.
+        if self.removed_reads.version() != removed_reads_version {
+            self.drop_decls_with_removed_reads(stmts);
+        }
 
         drop_invalid_stmts(stmts);
 

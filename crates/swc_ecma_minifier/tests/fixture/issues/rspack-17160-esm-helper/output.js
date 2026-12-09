@@ -2,7 +2,7 @@
 // `isOnline` is `process.env.CRC_BMAP_MODE === "online"` after the define.
 (()=>{
     "use strict";
-    var ManGlb, Arrow, man2_default, arrow_default, ManGlb2, Arrow2, Arrow3, __defProp = Object.defineProperty, __getOwnPropDesc = Object.getOwnPropertyDescriptor, __getOwnPropNames = Object.getOwnPropertyNames, __hasOwnProp = Object.prototype.hasOwnProperty, __esm = (fn, res)=>function() {
+    var ManGlb, Arrow, ManGlb2, Arrow2, Arrow3, __defProp = Object.defineProperty, __getOwnPropDesc = Object.getOwnPropertyDescriptor, __getOwnPropNames = Object.getOwnPropertyNames, __hasOwnProp = Object.prototype.hasOwnProperty, __esm = (fn, res)=>function() {
             return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
         }, __export = (target, all)=>{
         for(var name in all)__defProp(target, name, {
@@ -25,14 +25,6 @@
     var init_online = __esm({
         "online.js" () {
             ManGlb = "https://example.com/man.glb", Arrow = "https://example.com/arrow.png";
-        }
-    }), init_man2 = __esm({
-        "man2.glb" () {
-            man2_default = "OFFLINE_MAN_GLB";
-        }
-    }), init_arrow = __esm({
-        "arrow.png" () {
-            arrow_default = "OFFLINE_ARROW_PNG";
         }
     });
     __export({}, {
