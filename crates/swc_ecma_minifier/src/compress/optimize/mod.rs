@@ -640,6 +640,24 @@ impl Optimizer<'_> {
     /// rejected. They can throw while binding omitted arguments, and modeling
     /// every safe pattern here would make this otherwise local optimization
     /// unsound. A simple rest binding only initializes an empty array.
+    /// Returns `true` if a call to `callee` has no side effects except the
+    /// evaluation of its arguments.
+    ///
+    /// A function declaration is hoisted, but a call to a variable above its
+    /// initializer throws a `TypeError`. Such a call is kept. A call from a
+    /// function that runs before the initializer is not detected; this is the
+    /// same kind of ordering assumption as the TDZ assumption of the minifier.
+    fn is_pure_fn_callee(&self, callee: &Ident) -> bool {
+        let Some(usage) = self.data.vars.get(&callee.to_id()) else {
+            return false;
+        };
+
+        !usage.flags.contains(VarUsageInfoFlags::REASSIGNED)
+            && usage.flags.contains(VarUsageInfoFlags::PURE_FN)
+            && (usage.flags.contains(VarUsageInfoFlags::DECLARED_AS_FN_DECL)
+                || !usage.flags.contains(VarUsageInfoFlags::USED_ABOVE_DECL))
+    }
+
     fn can_drop_empty_iife(&self, callee: &Expr) -> bool {
         match callee {
             Expr::Fn(f) if f.function.body.is_empty() => f
@@ -876,60 +894,56 @@ impl Optimizer<'_> {
 
                 if let Expr::Ident(callee) = &**callee {
                     if self.options.reduce_vars && self.options.side_effects {
-                        if let Some(usage) = self.data.vars.get(&callee.to_id()) {
-                            if !usage.flags.contains(VarUsageInfoFlags::REASSIGNED)
-                                && usage.flags.contains(VarUsageInfoFlags::PURE_FN)
-                            {
-                                self.changed = true;
-                                report_change!("Reducing function call to a variable");
+                        if self.is_pure_fn_callee(callee) {
+                            self.changed = true;
+                            report_change!("Reducing function call to a variable");
 
-                                if args.iter().any(|arg| arg.spread.is_some()) {
-                                    let elems = args
-                                        .take()
-                                        .into_iter()
-                                        .filter_map(|mut arg| {
-                                            if arg.spread.is_some() {
-                                                return Some(arg);
-                                            }
-                                            self.ignore_return_value(&mut arg.expr)
-                                                .map(Box::new)
-                                                .map(|expr| ExprOrSpread { expr, spread: None })
-                                        })
-                                        .map(Some)
-                                        .collect::<Vec<_>>();
-
-                                    if elems.is_empty() {
-                                        return None;
-                                    }
-
-                                    return Some(
-                                        ArrayLit {
-                                            span: callee.span,
-                                            elems,
-                                        }
-                                        .into(),
-                                    );
-                                }
-
-                                let args = args
+                            if args.iter().any(|arg| arg.spread.is_some()) {
+                                let elems = args
                                     .take()
                                     .into_iter()
-                                    .filter_map(|mut arg| self.ignore_return_value(&mut arg.expr))
-                                    .map(Box::new)
+                                    .filter_map(|mut arg| {
+                                        if arg.spread.is_some() {
+                                            return Some(arg);
+                                        }
+                                        self.ignore_return_value(&mut arg.expr)
+                                            .map(Box::new)
+                                            .map(|expr| ExprOrSpread { expr, spread: None })
+                                    })
+                                    .map(Some)
                                     .collect::<Vec<_>>();
 
-                                if args.is_empty() {
+                                if elems.is_empty() {
                                     return None;
                                 }
 
                                 return Some(
-                                    SeqExpr {
+                                    ArrayLit {
                                         span: callee.span,
-                                        exprs: args,
+                                        elems,
                                     }
                                     .into(),
                                 );
                             }
+
+                            let args = args
+                                .take()
+                                .into_iter()
+                                .filter_map(|mut arg| self.ignore_return_value(&mut arg.expr))
+                                .map(Box::new)
+                                .collect::<Vec<_>>();
+
+                            if args.is_empty() {
+                                return None;
+                            }
+
+                            return Some(
+                                SeqExpr {
+                                    span: callee.span,
+                                    exprs: args,
+                                }
+                                .into(),
+                            );
                         }
                     }
                 }

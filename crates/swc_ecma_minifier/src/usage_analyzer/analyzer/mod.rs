@@ -2,9 +2,7 @@ use ctx::BitContext;
 use rustc_hash::FxHashMap;
 use swc_common::SyntaxContext;
 use swc_ecma_ast::*;
-use swc_ecma_utils::{
-    find_pat_ids, ident::IdentLike, ExprCtx, ExprExt, IsEmpty, StmtExt, Type, Value,
-};
+use swc_ecma_utils::{find_pat_ids, ident::IdentLike, ExprCtx, ExprExt, StmtExt, Type, Value};
 use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
 pub use self::ctx::Ctx;
@@ -16,6 +14,7 @@ use crate::usage_analyzer::{
 };
 
 mod ctx;
+mod pure_fn;
 pub mod storage;
 #[cfg(test)]
 mod tests;
@@ -279,14 +278,6 @@ where
 
     /// Returns true when omitting an argument can evaluate or throw while
     /// initializing this parameter.
-    fn has_observable_param_initialization(pat: &Pat) -> bool {
-        match pat {
-            Pat::Ident(..) => false,
-            Pat::Rest(rest) => Self::has_observable_param_initialization(&rest.arg),
-            _ => true,
-        }
-    }
-
     fn store_arrow_arity(&mut self, id: Id, arrow: &ArrowExpr) {
         let scope = self.data.scope(arrow.ctxt);
         let known = !scope.used_eval() && !arrow.params.iter().any(|p| p.is_rest());
@@ -949,13 +940,7 @@ where
         self.with_ctx(ctx)
             .declare_decl(&n.ident, Some(Value::Known(Type::Obj)), None, true);
 
-        if n.function.body.is_empty()
-            && !n
-                .function
-                .params
-                .iter()
-                .any(|param| Self::has_observable_param_initialization(&param.pat))
-        {
+        if pure_fn::is_pure_function(&n.function) {
             self.data.var_or_default(n.ident.to_id()).mark_as_pure_fn();
         }
 
@@ -1649,6 +1634,13 @@ where
                         );
                         e.init.visit_with(&mut *self.with_ctx(ctx));
                         self.used_recursively.remove(&id);
+
+                        // The optimizer drops a call to this variable only if
+                        // the variable is not reassigned and not used above
+                        // the declaration. See `PURE_FN`.
+                        if pure_fn::is_pure_fn_expr(init) {
+                            self.data.var_or_default(id).mark_as_pure_fn();
+                        }
                         return;
                     }
 
