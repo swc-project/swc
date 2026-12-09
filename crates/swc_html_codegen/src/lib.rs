@@ -968,18 +968,7 @@ fn minify_attribute_value(value: &str, quotes: bool) -> (Cow<'_, str>, Option<ch
     while let Some(c) = chars.next() {
         match c {
             '&' => {
-                let next = chars.next();
-
-                if let Some(next) = next {
-                    if matches!(next, '#' | 'a'..='z' | 'A'..='Z') {
-                        minified.push_str(&minify_amp(next, &mut chars));
-                    } else {
-                        minified.push('&');
-                        minified.push(next);
-                    }
-                } else {
-                    minified.push('&');
-                }
+                minify_amp(&mut chars, &mut minified);
 
                 continue;
             }
@@ -1036,18 +1025,7 @@ fn minify_text(value: &str) -> Cow<'_, str> {
     while let Some(c) = chars.next() {
         match c {
             '&' => {
-                let next = chars.next();
-
-                if let Some(next) = next {
-                    if matches!(next, '#' | 'a'..='z' | 'A'..='Z') {
-                        result.push_str(&minify_amp(next, &mut chars));
-                    } else {
-                        result.push('&');
-                        result.push(next);
-                    }
-                } else {
-                    result.push('&');
-                }
+                minify_amp(&mut chars, &mut result);
             }
             '<' => {
                 result.push_str("&lt;");
@@ -1059,90 +1037,95 @@ fn minify_text(value: &str) -> Cow<'_, str> {
     Cow::Owned(result)
 }
 
-fn minify_amp(next: char, chars: &mut Peekable<Chars>) -> String {
-    let mut result = String::with_capacity(7);
+/// Writes an `&` that was just consumed from `chars` to `out`, escaped as
+/// `&amp;` when the characters after it would make a parser read a character
+/// reference.
+///
+/// This function consumes only the characters that can be part of a character
+/// reference (`#`, `x`/`X`, and ASCII alphanumerics). It leaves the first other
+/// character in `chars`, so that the caller escapes it as usual. If this
+/// function copied that character to the output, a `<` or `&` after a possible
+/// reference (for example, the `<` in the text `&a<b>`) would go to the output
+/// unescaped and change the meaning of the document.
+fn minify_amp(chars: &mut Peekable<Chars>, out: &mut String) {
+    match chars.peek() {
+        Some('#') => {
+            chars.next();
 
-    match next {
-        hash @ '#' => {
-            match chars.next() {
+            match chars.peek() {
                 // HTML CODE
                 // Prevent `&amp;#38;` -> `&#38`
-                Some(number @ '0'..='9') => {
-                    result.push_str("&amp;");
-                    result.push(hash);
-                    result.push(number);
+                Some('0'..='9') => {
+                    out.push_str("&amp;#");
                 }
-                Some(x @ 'x' | x @ 'X') => {
+                Some(&x @ ('x' | 'X')) => {
+                    chars.next();
+
                     match chars.peek() {
                         // HEX CODE
                         // Prevent `&amp;#x38;` -> `&#x38`
                         Some(c) if c.is_ascii_hexdigit() => {
-                            result.push_str("&amp;");
-                            result.push(hash);
-                            result.push(x);
+                            out.push_str("&amp;#");
                         }
                         _ => {
-                            result.push('&');
-                            result.push(hash);
-                            result.push(x);
+                            out.push_str("&#");
                         }
                     }
-                }
-                any => {
-                    result.push('&');
-                    result.push(hash);
 
-                    if let Some(any) = any {
-                        result.push(any);
-                    }
+                    out.push(x);
+                }
+                _ => {
+                    out.push_str("&#");
                 }
             }
         }
         // Named entity
         // Prevent `&amp;current` -> `&current`
-        c @ 'a'..='z' | c @ 'A'..='Z' => {
+        Some('a'..='z' | 'A'..='Z') => {
+            // The longest entity name has 32 characters with `&` and `;`.
             let mut entity_temporary_buffer = String::with_capacity(33);
 
             entity_temporary_buffer.push('&');
-            entity_temporary_buffer.push(c);
 
             let mut found_entity = false;
 
-            // No need to validate input, because we reset position if nothing
-            // was found
-            for c in chars {
+            // Consume ASCII alphanumerics until the buffer matches an entity,
+            // or until the buffer is longer than the longest entity.
+            while let Some(&c) = chars.peek() {
+                if !c.is_ascii_alphanumeric() || entity_temporary_buffer.len() > 32 {
+                    break;
+                }
+
+                chars.next();
                 entity_temporary_buffer.push(c);
 
                 if HTML_ENTITIES.get(&entity_temporary_buffer).is_some() {
                     found_entity = true;
 
                     break;
-                } else {
-                    // We stop when:
-                    //
-                    // - not ascii alphanumeric
-                    // - we consume more characters than the longest entity
-                    if !c.is_ascii_alphanumeric() || entity_temporary_buffer.len() > 32 {
-                        break;
-                    }
                 }
             }
 
-            if found_entity {
-                result.push_str("&amp;");
-                result.push_str(&entity_temporary_buffer[1..]);
-            } else {
-                result.push('&');
-                result.push_str(&entity_temporary_buffer[1..]);
+            // Entities such as `&nbsp;` match only with the `;`. Leave the `;`
+            // in `chars`, because the caller writes it unchanged.
+            if !found_entity && chars.peek() == Some(&';') {
+                entity_temporary_buffer.push(';');
+                found_entity = HTML_ENTITIES.get(&entity_temporary_buffer).is_some();
+                entity_temporary_buffer.pop();
             }
+
+            if found_entity {
+                out.push_str("&amp;");
+            } else {
+                out.push('&');
+            }
+
+            out.push_str(&entity_temporary_buffer[1..]);
         }
-        any => {
-            result.push('&');
-            result.push(any);
+        _ => {
+            out.push('&');
         }
     }
-
-    result
 }
 
 // Escaping a string (for the purposes of the algorithm above) consists of
