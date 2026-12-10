@@ -137,7 +137,11 @@ impl<I: Tokens> Parser<I> {
             #[cfg(swc_ast_unknown)]
             _ => unreachable!(),
         };
-        while self.input_mut().eat(Token::Dot) {
+        while matches!(
+            node,
+            JSXElementName::Ident(_) | JSXElementName::JSXMemberExpr(_)
+        ) && self.input_mut().eat(Token::Dot)
+        {
             self.input_mut().scan_jsx_identifier();
             let prop: IdentName = self.parse_jsx_ident()?.into();
             let new_node = JSXElementName::JSXMemberExpr(JSXMemberExpr {

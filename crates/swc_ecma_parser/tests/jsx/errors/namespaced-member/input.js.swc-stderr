@@ -1,0 +1,5 @@
+  x Unexpected token `.`. Expected jsx identifier
+   ,-[$DIR/tests/jsx/errors/namespaced-member/input.js:1:1]
+ 1 | <a:b.c />
+   :     ^
+   `----
