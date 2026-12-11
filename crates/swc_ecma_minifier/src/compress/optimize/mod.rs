@@ -131,10 +131,12 @@ bitflags! {
 
         const DontUsePrependNorAppend = 1 << 3;
 
-        const InAsm = 1 << 5;
+        const InAsm = 1 << 4;
 
         /// `true` only for [Callee::Expr].
-        const IsCallee = 1 << 6;
+        const IsCallee = 1 << 5;
+
+        const IsNewCallee = 1 << 6;
 
         /// `true` if we are try block. `true` means we cannot be sure about control
         /// flow.
@@ -2088,7 +2090,12 @@ impl VisitMut for Optimizer<'_> {
                 return;
             }
         } else {
-            let ctx = self.ctx.clone().with(BitCtx::IsCallee, false);
+            let ctx = self
+                .ctx
+                .clone()
+                .with(BitCtx::IsCallee, false)
+                .with(BitCtx::IsNewCallee, false);
+
             e.visit_mut_children_with(&mut *self.with_ctx(ctx));
 
             #[cfg(all(debug_assertions, feature = "trace-ast"))]
@@ -2682,7 +2689,7 @@ impl VisitMut for Optimizer<'_> {
             let ctx = self
                 .ctx
                 .clone()
-                .with(BitCtx::IsCallee, true)
+                .with(BitCtx::IsNewCallee, true)
                 .with(BitCtx::IsExactLhsOfAssign, false)
                 .with(BitCtx::IsLhsOfAssign, false);
             n.callee.visit_mut_with(&mut *self.with_ctx(ctx));
@@ -2909,6 +2916,7 @@ impl VisitMut for Optimizer<'_> {
             .ctx
             .clone()
             .with(BitCtx::IsCallee, false)
+            .with(BitCtx::IsNewCallee, false)
             .with(BitCtx::IsDeleteArg, false)
             .with(BitCtx::IsUpdateArg, false)
             .with(BitCtx::IsLhsOfAssign, false);
