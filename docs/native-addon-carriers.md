@@ -51,7 +51,8 @@ entries are repaired from the verified payload.
 Unix also supports `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1` for trusted
 environments such as isolated Jenkins executors. It skips ownership, permission,
 and symlink checks on the cache root and its ancestors, including default,
-custom, fallback, and temporary roots. Only the exact value `1` enables it;
+custom, fallback, and temporary roots, and the `0700` mode check on the
+`swc-native-<uid>` and `v1` directories. Only the exact value `1` enables it;
 Windows ignores it. For example:
 
 ```sh
@@ -61,9 +62,9 @@ SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1 \
 
 All root components must be trusted against replacement by another user, who
 could otherwise redirect the verified addon path before loading. Absolute
-paths, writable executable filesystems, private namespace directories and
-cache files, full integrity checks, locking, and atomic publication remain
-required. The opt-out does not permit unsafe directories or links inside the
+paths, writable executable filesystems, namespace directory ownership and
+private cache files, full integrity checks, locking, and atomic publication remain
+required. The opt-out does not permit foreign-owned directories or links inside the
 private namespace.
 
 If the default root is unusable, both default and temporary modes try the

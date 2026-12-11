@@ -174,8 +174,13 @@ fn materialization_worker() {
     assert!(cache::cached_at(&payload, &custom).is_err());
     fs::remove_file(&path).unwrap();
 
+    // The opt-out also covers the namespace directories' mode (see
+    // `permissive_namespace_worker`), but never their type.
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o777)).unwrap();
-    assert!(cache::cached_at(&payload, &custom).is_err());
+    cache::cached_at(&payload, &custom)
+        .unwrap()
+        .loaded()
+        .unwrap();
     fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
     let moved = root.join("moved-namespace");
     fs::rename(&directory, &moved).unwrap();
@@ -190,4 +195,89 @@ fn materialization_worker() {
     *corrupt.last_mut().unwrap() ^= 1;
     let corrupt = Payload::parse(&corrupt).unwrap();
     assert!(cache::cached_at(&corrupt, &root.join("corrupt")).is_err());
+}
+
+/// Simulate a FUSE sandbox that reports every directory as `0777`.
+#[test]
+fn permissive_namespace_directories_require_the_opt_out() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().canonicalize().unwrap();
+    worker("cache_security::strict_namespace_worker", &root, None);
+    worker(
+        "cache_security::permissive_namespace_worker",
+        &root,
+        Some(OsStr::new("1")),
+    );
+    // Only the exact value `1` is an opt-out.
+    worker(
+        "cache_security::strict_namespace_worker",
+        &root,
+        Some(OsStr::new("true")),
+    );
+}
+
+fn make_namespace_directories_permissive(root: &Path) -> PathBuf {
+    let directory = cache::cache_directory(root).unwrap();
+    for path in [directory.parent().unwrap(), &directory] {
+        fs::set_permissions(path, fs::Permissions::from_mode(0o777)).unwrap();
+    }
+    directory
+}
+
+#[test]
+fn strict_namespace_worker() {
+    let Some(root) = env::var_os(TEST_ROOT).map(PathBuf::from) else {
+        return;
+    };
+    // The worker runs more than once; use a fresh root each time.
+    let root = tempfile::tempdir_in(&root).unwrap().keep();
+    let bytes = support::packed();
+    let payload = Payload::parse(&bytes).unwrap();
+    make_namespace_directories_permissive(&root);
+    let error = cache::cached_at(&payload, &root).err().unwrap();
+    // The message must name the opt-out so users can find it.
+    assert!(
+        error.to_string().contains(OPT_OUT),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn permissive_namespace_worker() {
+    let Some(root) = env::var_os(TEST_ROOT).map(PathBuf::from) else {
+        return;
+    };
+    let root = tempfile::tempdir_in(&root).unwrap().keep();
+    let bytes = support::packed();
+    let payload = Payload::parse(&bytes).unwrap();
+    let raw = fs::read(support::fixture()).unwrap();
+    let directory = make_namespace_directories_permissive(&root);
+
+    let mut image = cache::cached_at(&payload, &root).unwrap();
+    assert_eq!(fs::read(image.path()).unwrap(), raw);
+    let path = image.path().to_owned();
+    image.loaded().unwrap();
+    drop(image);
+
+    // A file whose digest no longer matches its name is never loaded as is;
+    // it is replaced by verified bytes.
+    let mut damaged = raw.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    fs::write(&path, damaged).unwrap();
+    let mut repaired = cache::cached_at(&payload, &root).unwrap();
+    assert_eq!(fs::read(repaired.path()).unwrap(), raw);
+    repaired.loaded().unwrap();
+    drop(repaired);
+
+    // Corrupt payload bytes are still rejected.
+    let mut corrupt = bytes.clone();
+    *corrupt.last_mut().unwrap() ^= 1;
+    let corrupt = Payload::parse(&corrupt).unwrap();
+    assert!(cache::cached_at(&corrupt, &root.join("corrupt")).is_err());
+
+    // A symlinked namespace directory is still rejected.
+    let moved = root.join("moved-namespace");
+    fs::rename(&directory, &moved).unwrap();
+    symlink(&moved, &directory).unwrap();
+    assert!(cache::cached_at(&payload, &root).is_err());
 }
