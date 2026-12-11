@@ -1614,6 +1614,11 @@ impl VisitMut for TreeShaker {
     fn visit_mut_var_decl_or_expr(&mut self, n: &mut VarDeclOrExpr) {
         match n {
             VarDeclOrExpr::VarDecl(..) => {}
+            // Only initializers of `using` declarations are visited, same as
+            // `visit_mut_using_decl`.
+            VarDeclOrExpr::UsingDecl(v) => {
+                v.visit_mut_with(self);
+            }
             VarDeclOrExpr::Expr(v) => {
                 v.visit_mut_with(self);
             }
