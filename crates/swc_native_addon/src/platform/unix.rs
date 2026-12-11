@@ -20,6 +20,8 @@ const STICKY_BIT: u32 = libc::S_ISVTX as u32;
 #[cfg(not(target_os = "macos"))]
 const STICKY_BIT: u32 = libc::S_ISVTX;
 
+const SKIP_SECURITY_CHECK_ENV: &str = "SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK";
+
 pub fn user_namespace() -> Result<String> {
     // The effective identity, not a user-controlled environment variable, owns
     // both the cache and the bytes subsequently passed to dlopen.
@@ -78,6 +80,13 @@ pub fn executable_cache_root(root: &Path) -> Result<()> {
 /// Trusted environments may explicitly skip this ancestor validation with
 /// `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1`. Absolute paths, private
 /// cache entries, and executable-mount requirements are still enforced.
+/// Whether the user opted out of the permission checks with
+/// `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1`. Only the exact value `1`
+/// counts; unset, empty, and every other value keep the strict checks.
+pub fn skip_security_check() -> bool {
+    env::var_os(SKIP_SECURITY_CHECK_ENV).as_deref() == Some(std::ffi::OsStr::new("1"))
+}
+
 pub fn secure_cache_root(root: &Path) -> io::Result<()> {
     if !root.is_absolute() {
         return Err(io::Error::new(
@@ -88,9 +97,7 @@ pub fn secure_cache_root(root: &Path) -> io::Result<()> {
     // Some isolated CI executors cannot satisfy ancestor ownership or mode
     // requirements. This opt-out also permits symlinked ancestors, so callers
     // must trust every component against replacement before the native load.
-    if env::var_os("SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK").as_deref()
-        == Some(std::ffi::OsStr::new("1"))
-    {
+    if skip_security_check() {
         tracing::debug!(path = %root.display(), "skipping native cache root security check by explicit environment opt-out");
         return Ok(());
     }
@@ -200,6 +207,54 @@ fn mount_is_noexec(flags: u32) -> bool {
     flags & libc::MNT_NOEXEC as u32 != 0
 }
 
+/// Why a private cache directory was rejected.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum PrivateDirectoryError {
+    /// Not a directory, or a symlink to one.
+    NotDirectory,
+    /// Owned by another user.
+    WrongOwner,
+    /// Group or other permission bits are set.
+    WrongMode,
+}
+
+impl PrivateDirectoryError {
+    fn message(self) -> &'static str {
+        match self {
+            Self::NotDirectory => "cache directory must be a real directory, not a symlink",
+            Self::WrongOwner => "cache directory must be owned by the current user",
+            Self::WrongMode => {
+                "cache directory must be a real directory owned by the current user with mode \
+                 0700; on a filesystem that cannot report or change modes (for example FUSE), set \
+                 SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1 to skip the mode check"
+            }
+        }
+    }
+}
+
+/// Validate a namespace directory. `relaxed` is the explicit
+/// `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1` opt-out, which drops only
+/// the mode requirement for filesystems that report every directory as `0777`.
+/// The directory must still be a real directory (never a symlink) owned by the
+/// current user. Cache entries remain protected by full-image digest
+/// verification, so integrity does not depend on directory modes.
+fn check_private_directory(
+    metadata: &fs::Metadata,
+    current: u32,
+    relaxed: bool,
+) -> std::result::Result<(), PrivateDirectoryError> {
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err(PrivateDirectoryError::NotDirectory);
+    }
+    if metadata.uid() != current {
+        return Err(PrivateDirectoryError::WrongOwner);
+    }
+    if !relaxed && metadata.mode() & 0o077 != 0 {
+        return Err(PrivateDirectoryError::WrongMode);
+    }
+    Ok(())
+}
+
 pub fn private_directory(path: &Path) -> io::Result<()> {
     match fs::DirBuilder::new().mode(0o700).create(path) {
         Ok(()) => {}
@@ -207,14 +262,11 @@ pub fn private_directory(path: &Path) -> io::Result<()> {
         Err(e) => return Err(e),
     }
     let metadata = fs::symlink_metadata(path)?;
-    if !metadata.is_dir()
-        || metadata.uid() != unsafe { libc::geteuid() }
-        || metadata.mode() & 0o077 != 0
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::PermissionDenied,
-            "cache directory must be a real directory owned by the current user with mode 0700",
-        ));
+    let relaxed = skip_security_check();
+    check_private_directory(&metadata, unsafe { libc::geteuid() }, relaxed)
+        .map_err(|error| io::Error::new(io::ErrorKind::PermissionDenied, error.message()))?;
+    if relaxed && metadata.mode() & 0o077 != 0 {
+        tracing::debug!(path = %path.display(), mode = metadata.mode(), "skipping native cache directory mode check by explicit environment opt-out");
     }
     Ok(())
 }
