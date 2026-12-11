@@ -133,7 +133,7 @@ jobs:
       # We explicitly do this to cache properly.
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: nightly-2026-10-08
+          toolchain: nightly-2026-12-03
           components: rustfmt
 
       - run: cargo fmt --all -- --check
@@ -153,7 +153,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: nightly-2026-10-08
+          toolchain: nightly-2026-12-03
           components: rustfmt
 
       - run: cargo codegen helpers --check
@@ -174,10 +174,10 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: nightly-2026-10-08
+          toolchain: nightly-2026-12-03
           components: clippy
 
-      - uses: jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd # v1.7.4
+      - uses: jdx/mr-boxington-action@00e19edad7cad5629639829cac4076ef979148eb # v1.7.5
         with:
           version: "1.30.0"
 
@@ -255,7 +255,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: nightly-2026-10-08
+          toolchain: nightly-2026-12-03
 
       - name: Check publish dependency order
         run: node ./scripts/github/check-publish-order.mjs
@@ -398,7 +398,7 @@ jobs:
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         if: matrix.settings.crate != '__noop__'
         with:
-          toolchain: nightly-2026-10-08
+          toolchain: nightly-2026-12-03
           target: wasm32-wasip1
           components: rustfmt
 
