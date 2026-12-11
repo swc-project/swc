@@ -125,12 +125,9 @@ before invoking addon registration.
 | Any other relative value | Throw a configuration error |
 
 On Unix, `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1` skips the ownership,
-permission, and symlink checks on the cache root and every ancestor. It also
-skips the `0700` mode check on the `swc-native-<uid>` and `v1` directories, for
-filesystems such as FUSE sandboxes that report every directory as `0777` and
-ignore `chmod`. Those directories must still be real directories, not symlinks,
-owned by the current user. Unset, empty, and all other values retain every
-check. Windows ignores this variable.
+permission, and symlink checks on the cache root and every ancestor, and the
+`0700` mode check on the `swc-native-<uid>` and `v1` directories. Unset,
+empty, and all other values retain those checks. Windows ignores this variable.
 The opt-out applies to default and custom roots, fallback roots, and temporary
 mode. For example, an isolated Jenkins executor can use:
 
@@ -142,14 +139,10 @@ SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1 \
 Use this only when all root components are trusted: another user with access
 to replace an ancestor could redirect the verified addon path before loading.
 The root must still be absolute and writable on an executable filesystem.
-Namespace directory type and ownership, cache-file checks, payload and
-cache-image integrity verification, locking, and atomic publication remain
-enforced. Every materialized image is verified over all bytes against the
-SHA-512-derived digest before it is loaded, so integrity does not rely on
-directory modes. With the mode check skipped, a process that can write the
-namespace could still swap the file after verification, so use the option only
-where the whole tree is private to the build. Symlinked namespace directories
-remain unacceptable.
+Namespace directory ownership, cache-file checks, payload and cache-image
+integrity verification, locking, and atomic publication remain enforced. This
+option does not make symlinked directories inside the private cache namespace
+acceptable.
 
 The default user cache avoids hardened system temporary mounts that are `noexec`;
 Linux rejects a user cache mounted `noexec` before attempting to load from it.
