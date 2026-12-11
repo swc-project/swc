@@ -1,4 +1,3 @@
-function foo() {
-    return "string";
-}
-(void 0).toUpperCase, foo(), foo(), (void 0).toUpperCase, foo(), (void 0).toUpperCase;
+(void 0).toUpperCase;
+(void 0).toUpperCase;
+(void 0).toUpperCase;
