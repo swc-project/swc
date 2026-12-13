@@ -96,7 +96,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Test repository scripts
         run: |
@@ -251,7 +251,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
@@ -290,7 +290,7 @@ jobs:
 
       - uses: ./.github/actions/setup-node
         with:
-          node-version: "24"
+          node-version: "26"
       # Ensure that all components are compilable.
       - name: Run cargo check for all targets
         run: cargo check --all --all-targets
@@ -325,7 +325,7 @@ jobs:
 
       - uses: ./.github/actions/setup-node
         with:
-          node-version: "24"
+          node-version: "26"
 
       - name: Test
         run: |
@@ -390,7 +390,7 @@ jobs:
         id: setup-node
         if: matrix.settings.crate != '__noop__'
         with:
-          node-version: "20"
+          node-version: "26"
           install-dependencies: "false"
 
       # We explicitly do this to cache properly.
@@ -559,7 +559,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         id: setup-node
         with:
-          node-version: 24
+          node-version: 26
           install-dependencies: "false"
 
       - name: Set platform name
@@ -621,7 +621,7 @@ jobs:
       - uses: ./.github/actions/setup-node
         id: setup-node
         with:
-          node-version: 24
+          node-version: 26
           install-dependencies: "false"
 
       - name: Prepare
