@@ -126,7 +126,8 @@ before invoking addon registration.
 
 On Unix, `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1` skips the ownership,
 permission, and symlink checks on the cache root and every ancestor, and the
-`0700` mode check on the `swc-native-<uid>` and `v1` directories. Unset,
+`0700` mode check on the `swc-native-<uid>` and `v1` directories, and the
+group/other write-bit check on cache files. Unset,
 empty, and all other values retain those checks. Windows ignores this variable.
 The opt-out applies to default and custom roots, fallback roots, and temporary
 mode. For example, an isolated Jenkins executor can use:
