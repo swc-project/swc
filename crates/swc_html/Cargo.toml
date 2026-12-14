@@ -23,6 +23,6 @@ minifier = []
 
 [dependencies]
 swc_html_ast     = { version = "28.0.0", path = "../swc_html_ast", default-features = false }
-swc_html_codegen = { version = "29.0.0", path = "../swc_html_codegen", default-features = false }
+swc_html_codegen = { version = "29.0.1", path = "../swc_html_codegen", default-features = false }
 swc_html_parser  = { version = "28.0.0", path = "../swc_html_parser", default-features = false }
 swc_html_visit   = { version = "28.0.0", path = "../swc_html_visit", default-features = false }

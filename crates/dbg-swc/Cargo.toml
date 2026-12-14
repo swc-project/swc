@@ -40,7 +40,7 @@ swc_ecma_minifier = { version = "65.0.5", path = "../swc_ecma_minifier", feature
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", features = [
   "flow",
 ], default-features = false }
-swc_ecma_transforms_base = { version = "52.0.4", path = "../swc_ecma_transforms_base", default-features = false }
+swc_ecma_transforms_base = { version = "52.0.5", path = "../swc_ecma_transforms_base", default-features = false }
 swc_ecma_transforms_typescript = { version = "58.0.0", path = "../swc_ecma_transforms_typescript" }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 swc_error_reporters = { version = "30.1.0", path = "../swc_error_reporters", default-features = false }

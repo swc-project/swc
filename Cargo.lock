@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "binding_macros"
-version = "83.0.0"
+version = "84.0.0"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -5051,7 +5051,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "swc"
-version = "83.0.5"
+version = "84.0.0"
 dependencies = [
  "ansi_term",
  "anyhow",
@@ -5175,7 +5175,7 @@ dependencies = [
 
 [[package]]
 name = "swc_cli"
-version = "2.0.5"
+version = "3.0.0"
 dependencies = [
  "anyhow",
  "par-core",
@@ -5184,7 +5184,7 @@ dependencies = [
 
 [[package]]
 name = "swc_cli_impl"
-version = "86.0.1"
+version = "87.0.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -5290,7 +5290,7 @@ dependencies = [
 
 [[package]]
 name = "swc_core"
-version = "86.0.2"
+version = "87.0.0"
 dependencies = [
  "anyhow",
  "binding_macros",
@@ -5967,7 +5967,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_react_compiler"
-version = "28.0.1"
+version = "28.0.2"
 dependencies = [
  "indexmap",
  "rustc-hash 2.1.1",
@@ -6079,7 +6079,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms_base"
-version = "52.0.4"
+version = "52.0.5"
 dependencies = [
  "better_scoped_tls",
  "codspeed-criterion-compat",
@@ -6618,7 +6618,7 @@ dependencies = [
 
 [[package]]
 name = "swc_html_codegen"
-version = "29.0.0"
+version = "29.0.1"
 dependencies = [
  "auto_impl",
  "bitflags 2.10.0",
