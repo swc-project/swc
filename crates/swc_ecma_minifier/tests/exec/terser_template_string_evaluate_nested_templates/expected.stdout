@@ -1,0 +1,3 @@
+foo
+before innerBefore any string, but should not be inlined innerAfter after
+1 23 any string, but should not be inlined 45 6

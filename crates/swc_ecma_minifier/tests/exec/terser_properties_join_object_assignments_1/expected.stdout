@@ -1,0 +1,8 @@
+c
+<ref *1> {
+  '3': [Function (anonymous)],
+  a: /foo/,
+  c: 'C',
+  b: 2,
+  bar: [Circular *1]
+}

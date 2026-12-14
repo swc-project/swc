@@ -1,0 +1,3 @@
+base-a|base-b|base-c|base-d|base-e|base-f|base-n|base-r|base-s|base-w|base-x|base-y|base-z|base-E|base-Q:base-a:base-z
+derived-alpha derived-beta derived-gamma derived-delta derived-epsilon derived-zeta derived-eta derived-theta derived-iota derived-kappa derived-lambda derived-mu derived-nu derived-xi derived-omicron derived-pi derived-rho derived-sigma derived-tau derived-upsilon derived-phi derived-chi derived-psi derived-omega derived-final
+derived-alpha:derived-beta derived-gamma:derived-delta derived-epsilon:derived-zeta derived-eta:derived-theta derived-iota:derived-kappa derived-lambda:derived-mu base-Q:base-a:base-z:derived-nu

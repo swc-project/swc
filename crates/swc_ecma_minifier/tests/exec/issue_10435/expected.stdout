@@ -1,0 +1,2 @@
+[React Flow]: Seems like you have not used zustand provider as an ancestor. Help: https://reactflow.dev/error#001
+Handle: No node id found. Make sure to only use a Handle inside a custom Node.
