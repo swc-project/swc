@@ -289,17 +289,26 @@ pub fn open_regular(path: &Path, write: bool, create: bool) -> io::Result<File> 
         .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK)
         .open(path)?;
     let metadata = file.metadata()?;
-    if !metadata.is_file()
-        || metadata.uid() != unsafe { libc::geteuid() }
-        || metadata.mode() & 0o022 != 0
-        || metadata.nlink() != 1
-    {
+    if !cache_file_is_private(&metadata, unsafe { libc::geteuid() }, skip_security_check()) {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "cache entry must be a private, regular, singly linked file",
+            "cache entry must be a private, regular, singly linked file; on a filesystem that \
+             cannot report or change modes (for example FUSE), set \
+             SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1 to skip the mode check",
         ));
     }
     Ok(file)
+}
+
+/// `relaxed` is the explicit `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1`
+/// opt-out. It drops only the group/other write-bit check, for filesystems
+/// that report one permission set for every user. The file must still be
+/// regular, owned by the current user, and singly linked.
+fn cache_file_is_private(metadata: &fs::Metadata, current: u32, relaxed: bool) -> bool {
+    metadata.is_file()
+        && metadata.uid() == current
+        && (relaxed || metadata.mode() & 0o022 == 0)
+        && metadata.nlink() == 1
 }
 
 pub fn lock_exclusive(file: &File) -> io::Result<()> {

@@ -52,7 +52,8 @@ Unix also supports `SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK=1` for trusted
 environments such as isolated Jenkins executors. It skips ownership, permission,
 and symlink checks on the cache root and its ancestors, including default,
 custom, fallback, and temporary roots, and the `0700` mode check on the
-`swc-native-<uid>` and `v1` directories. Only the exact value `1` enables it;
+`swc-native-<uid>` and `v1` directories and the group/other write-bit check on
+cache files. Only the exact value `1` enables it;
 Windows ignores it. For example:
 
 ```sh

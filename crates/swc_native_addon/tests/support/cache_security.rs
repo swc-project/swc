@@ -162,8 +162,12 @@ fn materialization_worker() {
     repaired.loaded().unwrap();
     drop(repaired);
 
+    // The opt-out also covers file modes (see `permissive_file_mode_worker`).
     fs::set_permissions(&path, fs::Permissions::from_mode(0o666)).unwrap();
-    assert!(cache::cached_at(&payload, &custom).is_err());
+    cache::cached_at(&payload, &custom)
+        .unwrap()
+        .loaded()
+        .unwrap();
     fs::remove_file(&path).unwrap();
     symlink(support::fixture(), &path).unwrap();
     assert!(cache::cached_at(&payload, &custom).is_err());
@@ -279,5 +283,86 @@ fn permissive_namespace_worker() {
     let moved = root.join("moved-namespace");
     fs::rename(&directory, &moved).unwrap();
     symlink(&moved, &directory).unwrap();
+    assert!(cache::cached_at(&payload, &root).is_err());
+}
+
+/// Simulate a FUSE sandbox that also reports files as `0666`.
+#[test]
+fn permissive_file_modes_require_the_opt_out() {
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().canonicalize().unwrap();
+    worker("cache_security::strict_file_mode_worker", &root, None);
+    worker(
+        "cache_security::permissive_file_mode_worker",
+        &root,
+        Some(OsStr::new("1")),
+    );
+}
+
+#[test]
+fn strict_file_mode_worker() {
+    let Some(root) = env::var_os(TEST_ROOT).map(PathBuf::from) else {
+        return;
+    };
+    let root = tempfile::tempdir_in(&root).unwrap().keep();
+    let bytes = support::packed();
+    let payload = Payload::parse(&bytes).unwrap();
+    let directory = cache::cache_directory(&root).unwrap();
+    let lock = directory.join(".swc-native-prune.lock");
+    fs::write(&lock, b"").unwrap();
+    fs::set_permissions(&lock, fs::Permissions::from_mode(0o666)).unwrap();
+    let error = cache::cached_at(&payload, &root).err().unwrap();
+    assert!(
+        error.to_string().contains(OPT_OUT),
+        "unexpected error: {error}"
+    );
+}
+
+#[test]
+fn permissive_file_mode_worker() {
+    let Some(root) = env::var_os(TEST_ROOT).map(PathBuf::from) else {
+        return;
+    };
+    let root = tempfile::tempdir_in(&root).unwrap().keep();
+    let bytes = support::packed();
+    let payload = Payload::parse(&bytes).unwrap();
+    let raw = fs::read(support::fixture()).unwrap();
+    let directory = cache::cache_directory(&root).unwrap();
+    let path = directory.join(format!("{}.node", payload.header.cache_key()));
+    let set_modes = |mode| {
+        for entry in fs::read_dir(&directory).unwrap() {
+            let entry = entry.unwrap().path();
+            if entry.is_file() {
+                fs::set_permissions(&entry, fs::Permissions::from_mode(mode)).unwrap();
+            }
+        }
+    };
+
+    cache::cached_at(&payload, &root).unwrap().loaded().unwrap();
+    // Every existing file now looks writable by group and others.
+    set_modes(0o666);
+    let mut image = cache::cached_at(&payload, &root).unwrap();
+    assert_eq!(fs::read(image.path()).unwrap(), raw);
+    image.loaded().unwrap();
+    drop(image);
+
+    // Digest verification still applies to a permissive entry.
+    let mut damaged = raw.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    fs::write(&path, damaged).unwrap();
+    set_modes(0o666);
+    let mut repaired = cache::cached_at(&payload, &root).unwrap();
+    assert_eq!(fs::read(repaired.path()).unwrap(), raw);
+    repaired.loaded().unwrap();
+    drop(repaired);
+
+    // Links and symlinks are still rejected.
+    fs::remove_file(&path).unwrap();
+    symlink(support::fixture(), &path).unwrap();
+    assert!(cache::cached_at(&payload, &root).is_err());
+    fs::remove_file(&path).unwrap();
+    let local = root.join("raw.node");
+    fs::copy(support::fixture(), &local).unwrap();
+    fs::hard_link(&local, &path).unwrap();
     assert!(cache::cached_at(&payload, &root).is_err());
 }
