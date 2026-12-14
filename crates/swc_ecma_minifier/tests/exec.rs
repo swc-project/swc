@@ -7,9 +7,12 @@
 //!
 //! - `input.js`: The program to minify. It prints its result with
 //!   `console.log`.
-//! - `expected.stdout`: The stdout of `input.js` in Node.js. The test checks
-//!   the stdout of `input.js` and of each minified program against this file.
-//!   `UPDATE=1` rewrites it from the stdout of `input.js`.
+//! - `expected.stdout`: The stdout of `input.js` in Node.js, for tools that do
+//!   not run `input.js` themselves. `UPDATE=1` rewrites it from the stdout of
+//!   `input.js`. The test compares the stdout of each minified program with the
+//!   stdout of `input.js` in the same Node.js, not with this file, because some
+//!   output (for example `console.log` of a `Proxy`) is different in other
+//!   Node.js versions.
 //! - `config.json` (optional): The compressor options, in the Terser format.
 //! - `mangle.json` (optional): The mangler options.
 //! - `skip-mangle` (optional): An empty marker file. See below.
@@ -59,7 +62,7 @@ use swc_ecma_testing::{exec_node_js, JsExecOptions};
 use swc_ecma_transforms_base::{fixer::fixer, hygiene::hygiene, resolver};
 use swc_ecma_visit::VisitMutWith;
 use testing::DebugUsingDisplay;
-use tracing::{info, span, Level};
+use tracing::{info, span, warn, Level};
 
 #[derive(Debug, Clone, Deserialize)]
 struct TestOptions {
@@ -256,23 +259,26 @@ fn exec(input: PathBuf) {
     let dir = input.parent().unwrap();
     let input_src = read_to_string(&input).expect("failed to read input.js");
 
-    let input_stdout = stdout_of(&input_src).expect("failed to execute input.js");
+    // The stdout of `input.js` in this Node.js is the reference. See the module
+    // documentation for the reason.
+    let expected_output = stdout_of(&input_src).expect("failed to execute input.js");
     let expected_path = dir.join("expected.stdout");
     if std::env::var("UPDATE").is_ok_and(|v| v == "1") {
-        write(&expected_path, &input_stdout).expect("failed to write expected.stdout");
+        write(&expected_path, &expected_output).expect("failed to write expected.stdout");
     }
-    let expected_output = read_to_string(&expected_path).expect("failed to read expected.stdout");
+    let fixture_output = read_to_string(&expected_path)
+        .expect("failed to read expected.stdout; run with UPDATE=1 to create it");
+    if fixture_output != expected_output {
+        warn!(
+            "the stdout of input.js does not match expected.stdout in this Node.js version: {}",
+            expected_path.display()
+        );
+    }
 
     eprintln!(
         "---- {} -----\n{}",
         Color::Green.paint("Expected"),
         expected_output
-    );
-
-    assert_eq!(
-        DebugUsingDisplay(&input_stdout),
-        DebugUsingDisplay(&expected_output),
-        "the stdout of input.js does not match expected.stdout; run with UPDATE=1 to update it"
     );
 
     for exec_run in exec_runs(dir) {
