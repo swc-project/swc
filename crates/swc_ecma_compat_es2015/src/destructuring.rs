@@ -107,7 +107,17 @@ macro_rules! impl_for_for_stmt {
                     }
                     _ => {
                         let left_ident = make_ref_ident_for_for_stmt();
-                        let left = ForHead::Pat(left_ident.clone().into());
+                        let left = VarDecl {
+                            kind: VarDeclKind::Var,
+                            decls: vec![VarDeclarator {
+                                span: DUMMY_SP,
+                                name: left_ident.clone().into(),
+                                init: None,
+                                definite: false,
+                            }],
+                            ..Default::default()
+                        }
+                        .into();
                         // Unpack variables
                         let stmt = AssignExpr {
                             span: DUMMY_SP,
