@@ -1,5 +1,5 @@
 # Changelog
-## [unreleased]
+## [1.16.31] - 2026-12-15
 
 ### Bug Fixes
 
@@ -2328,9 +2328,6 @@
 
 ### Features
 
-
-
-- **(bindings)** Add html wasm binding and publish wiring ([#11587](https://github.com/swc-project/swc/issues/11587)) ([b3869c3](https://github.com/swc-project/swc/commit/b3869c3ae2a592d4539f4cbfbabeaf615e55d69e))
 
 
 - Emit ECMA-426 source map scopes behind experimental flag ([#11582](https://github.com/swc-project/swc/issues/11582)) ([2385a22](https://github.com/swc-project/swc/commit/2385a2279ee71abca3ae485d04a800e24bf55bae))
