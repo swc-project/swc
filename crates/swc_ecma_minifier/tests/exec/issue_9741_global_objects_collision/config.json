@@ -1,0 +1,5 @@
+{
+    "defaults": true,
+    "toplevel": true,
+    "unsafe_hoist_global_objects_alias": true
+}

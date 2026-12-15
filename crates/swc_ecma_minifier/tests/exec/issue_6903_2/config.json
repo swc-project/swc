@@ -1,0 +1,6 @@
+{
+    "if_return": true,
+    "join_vars": true,
+    "side_effects": true,
+    "conditionals": true
+}

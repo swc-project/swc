@@ -27,7 +27,7 @@ Please prefer execution tests over unit tests. Execution tests are more useful b
 
 ### Execution tests
 
-You can add a test to [`./tests/exec.rs`](https://github.com/swc-project/swc/blob/main/crates/swc_ecma_minifier/tests/exec.rs)
+You can add a test as a directory in [`./tests/exec`](https://github.com/swc-project/swc/blob/main/crates/swc_ecma_minifier/tests/exec/). Put the program in `input.js`, the compressor options in `config.json`, and the stdout of the program in `expected.stdout`. You can run the tests with `UPDATE=1` to create `expected.stdout`. The module documentation of [`./tests/exec.rs`](https://github.com/swc-project/swc/blob/main/crates/swc_ecma_minifier/tests/exec.rs) describes all the fixture files.
 
 You can run `./scripts/exec.sh` from `./crates/swc_ecma_minifier` to run execution tests of SWC minifier. `exec.sh` runs the cargo test with `--features debug`, and it makes the cargo test print lots of debug logging. You can search for `"change"`, and you can know the code responsible the optimization. The minifier has `report_change!` macro, and it prints the location of the relevant code.
 
