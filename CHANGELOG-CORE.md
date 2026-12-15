@@ -1,5 +1,49 @@
 # Changelog
-## [unreleased]
+## [swc_core@v87.0.1] - 2026-12-15
+
+### Testing
+
+
+
+- **(es/minifier)** Move execution tests to fixture files ([#12913](https://github.com/swc-project/swc/issues/12913)) ([1f647c0](https://github.com/swc-project/swc/commit/1f647c05a39976bf3d5938dea60e7879a86b4a70))
+
+## [swc_core@v87.0.0] - 2026-12-14
+
+### Bug Fixes
+
+
+
+- **(es/fixer)** Keep parentheses around `await` and `yield` template tags ([#12894](https://github.com/swc-project/swc/issues/12894)) ([228dbe3](https://github.com/swc-project/swc/commit/228dbe3023a32dc5a8dc0f903b512ef2310bd029))
+
+
+- **(es/react-compiler)** Put catch body declarations in the catch clause scope ([#12888](https://github.com/swc-project/swc/issues/12888)) ([56a8215](https://github.com/swc-project/swc/commit/56a821501eeeae17c153d60b30aa1fe19d49210a))
+
+
+- **(html/codegen)** Escape `<` and `&` after a possible character reference ([#12897](https://github.com/swc-project/swc/issues/12897)) ([55b4656](https://github.com/swc-project/swc/commit/55b46566fe4e2c6dff7894b8eee7b808723e5d4c))
+
+
+- **(node)** Skip the namespace mode check with the native cache opt-out ([#12906](https://github.com/swc-project/swc/issues/12906)) ([153c0e2](https://github.com/swc-project/swc/commit/153c0e292e780b06660c28286bb0881730272296))
+
+
+- **(node)** Skip the cache file mode check with the native cache opt-out ([#12912](https://github.com/swc-project/swc/issues/12912)) ([2927e69](https://github.com/swc-project/swc/commit/2927e695774f28eb335a9a9686db837f158acb31))
+
+### Features
+
+
+
+- **(es/react-compiler)** Expose the validation options of `eslint-plugin-react-hooks` ([#12889](https://github.com/swc-project/swc/issues/12889)) ([7cd3832](https://github.com/swc-project/swc/commit/7cd38329f1044696e281f77fb16c482ffa34a799))
+  - **BREAKING**: Expose the validation options of `eslint-plugin-react-hooks` ([#12889](https://github.com/swc-project/swc/issues/12889))
+
+### Miscellaneous Tasks
+
+
+
+- **(deps)** Update npm ([#12910](https://github.com/swc-project/swc/issues/12910)) ([37551b8](https://github.com/swc-project/swc/commit/37551b8b92076e93cee09f8916f04fcd3a7cef3e))
+
+
+- **(deps)** Update dependency dprint to v0.66.3 ([#12909](https://github.com/swc-project/swc/issues/12909)) ([e10e02d](https://github.com/swc-project/swc/commit/e10e02d1906f53c01857931d08e6cf4414b982e8))
+
+## [swc_core@v86.0.2] - 2026-12-08
 
 ### Bug Fixes
 
@@ -7,17 +51,53 @@
 
 - **(ci)** Adapt ecosystem CI to the `@antfu/ni` 0.23 API ([#12877](https://github.com/swc-project/swc/issues/12877)) ([cd644d8](https://github.com/swc-project/swc/commit/cd644d8f50825afde9bb78b248b3d62cd85f8e65))
 
+
+- **(es/compat)** Fix private brand checks, superclass order, and private names in loops ([#12879](https://github.com/swc-project/swc/issues/12879)) ([6a42cff](https://github.com/swc-project/swc/commit/6a42cff43cb95fe2d2d614bae2896d57066537a5))
+
+
+- **(es/minifier)** Count literal size when copying arrow functions ([#12892](https://github.com/swc-project/swc/issues/12892)) ([7bc228b](https://github.com/swc-project/swc/commit/7bc228b6306467d1d1011a9080a086a19c71dd1e))
+
+
+- **(es/preset-env)** Enable `class_properties` pass when `Feature::PrivateMethods` is unsupported ([#12860](https://github.com/swc-project/swc/issues/12860)) ([d5fa069](https://github.com/swc-project/swc/commit/d5fa069919f016f5a082810833cdd91ac555feb8))
+
+### Features
+
+
+
+- **(es/minifier)** Inline uninitialized var  ([#12842](https://github.com/swc-project/swc/issues/12842)) ([8f0c44e](https://github.com/swc-project/swc/commit/8f0c44e8de0c322ce14c541d98cdfb99e53383fc))
+
 ### Miscellaneous Tasks
 
 
 
 - **(deps)** Bump `par-core` to 2.1.0 and `par-iter` to 2.0.1 ([#12878](https://github.com/swc-project/swc/issues/12878)) ([d3f1923](https://github.com/swc-project/swc/commit/d3f19234546d5619a331553a737cad15650f831d))
 
+
+- **(deps)** Update npm ([#12882](https://github.com/swc-project/swc/issues/12882)) ([4995754](https://github.com/swc-project/swc/commit/49957544a2049c4a57ff5ec7ff40387f0f3f7436))
+
+### Refactor
+
+
+
+- **(es/minifier)** Replace seven `BitCtx` flags with usage flags and arguments ([#12818](https://github.com/swc-project/swc/issues/12818)) ([85b8619](https://github.com/swc-project/swc/commit/85b86197a51f6822c00868bfec647467a7c6937d))
+
 ### Testing
 
 
 
 - **(core)** Run the regexp modifiers test only where Node.js supports them ([#12876](https://github.com/swc-project/swc/issues/12876)) ([927dc9d](https://github.com/swc-project/swc/commit/927dc9d3c872f3fe7b8e521205607ad5d074b8bf))
+
+### Ci
+
+
+
+- Close untrusted PRs from a scheduled scan ([#12884](https://github.com/swc-project/swc/issues/12884)) ([de8958c](https://github.com/swc-project/swc/commit/de8958c3f4352723c6e31402b1c609d0e0572bba))
+
+
+- Reset the milestone of merged PRs from push events ([#12886](https://github.com/swc-project/swc/issues/12886)) ([ca7275f](https://github.com/swc-project/swc/commit/ca7275ff06cee3fa7e93d55ec9bf0118befc8b5a))
+
+
+- Lock merged PRs and their issues from push events ([#12885](https://github.com/swc-project/swc/issues/12885)) ([0d9e9a7](https://github.com/swc-project/swc/commit/0d9e9a7e25956a3a337f82ec32a8f1ad6860aa18))
 
 ## [swc_core@v86.0.1] - 2026-12-05
 
@@ -2783,57 +2863,10 @@
 
 ## [swc_core@v57.1.0] - 2026-02-25
 
-### Documentation
-
-
-
-- **(agents)** Clarify sandbox escalation for progress ([#11574](https://github.com/swc-project/swc/issues/11574)) ([cb31d0d](https://github.com/swc-project/swc/commit/cb31d0da37b35858986ba63e0dab300555f8ec82))
-
-
-- Add submodule update step before test runs ([#11576](https://github.com/swc-project/swc/issues/11576)) ([81b22c3](https://github.com/swc-project/swc/commit/81b22c31d1acb447caae1a2d2bd530b2e6a40c26))
-
 ### Features
 
 
 
 - **(bindings)** Add html wasm binding and publish wiring ([#11587](https://github.com/swc-project/swc/issues/11587)) ([b3869c3](https://github.com/swc-project/swc/commit/b3869c3ae2a592d4539f4cbfbabeaf615e55d69e))
-
-
-- **(sourcemap)** Support safe scopes round-trip metadata ([#11581](https://github.com/swc-project/swc/issues/11581)) ([de2a348](https://github.com/swc-project/swc/commit/de2a348daed80e47c75dabaf2f0ce945d850210a))
-
-### Testing
-
-
-
-- Disable `cva` ecosystem ci temporariliy ([55bc966](https://github.com/swc-project/swc/commit/55bc966be4e2a393b926317e228f6d33eacb7715))
-
-## [swc_core@v57.0.1] - 2026-02-22
-
-### Bug Fixes
-
-
-
-- **(errors)** Avoid panic on invalid diagnostic spans ([#11561](https://github.com/swc-project/swc/issues/11561)) ([b24b8e0](https://github.com/swc-project/swc/commit/b24b8e0253e4e2db4a36a2180906d65ee89495da))
-
-
-- **(es/helpers)** Fix `_object_without_properties` crash on primitive values ([#11571](https://github.com/swc-project/swc/issues/11571)) ([4f35904](https://github.com/swc-project/swc/commit/4f35904ebfc7d924b75635af4166dd8e2b26c069))
-
-
-- **(es/minifier)** Preserve array join("") nullish semantics ([#11558](https://github.com/swc-project/swc/issues/11558)) ([d477f61](https://github.com/swc-project/swc/commit/d477f61d85de8d88113e886f5e5d8076192ca76a))
-
-
-- **(es/minifier)** Inline side-effect-free default params ([#11564](https://github.com/swc-project/swc/issues/11564)) ([1babda7](https://github.com/swc-project/swc/commit/1babda721a42de7a85cd0da6f6231f9a67c54bfa))
-
-
-- **(es/react)** Preserve first-line leading whitespace with entities ([#11568](https://github.com/swc-project/swc/issues/11568)) ([fc62617](https://github.com/swc-project/swc/commit/fc62617f31707bb464dc167d3317dcc705aecd4c))
-
-### Ci
-
-
-
-- Reset closed issue and PR milestone to Planned ([#11559](https://github.com/swc-project/swc/issues/11559)) ([d5c4ebe](https://github.com/swc-project/swc/commit/d5c4ebe3d991b05697f01d8fb67efe7ad708a1f8))
-
-
-- Add permission ([431c576](https://github.com/swc-project/swc/commit/431c5764b84d43fad0e30d25dcc0a8e049e8beae))
 
 <!-- generated by git-cliff -->
