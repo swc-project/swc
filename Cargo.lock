@@ -5290,7 +5290,7 @@ dependencies = [
 
 [[package]]
 name = "swc_core"
-version = "87.0.0"
+version = "87.0.1"
 dependencies = [
  "anyhow",
  "binding_macros",
@@ -5844,7 +5844,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_minifier"
-version = "65.0.5"
+version = "65.0.6"
 dependencies = [
  "ansi_term",
  "anyhow",

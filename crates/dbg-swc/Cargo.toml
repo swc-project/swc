@@ -34,7 +34,7 @@ swc_common = { version = "28.0.0", features = [
 ], path = "../swc_common" }
 swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_codegen = { version = "34.0.2", path = "../swc_ecma_codegen", default-features = false }
-swc_ecma_minifier = { version = "65.0.5", path = "../swc_ecma_minifier", features = [
+swc_ecma_minifier = { version = "65.0.6", path = "../swc_ecma_minifier", features = [
   "concurrent",
 ] }
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", features = [

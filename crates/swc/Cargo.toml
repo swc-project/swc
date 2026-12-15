@@ -101,7 +101,7 @@ swc_ecma_loader = { version = "29.0.1", path = "../swc_ecma_loader", features = 
   "node",
   "tsc",
 ] }
-swc_ecma_minifier = { version = "65.0.5", path = "../swc_ecma_minifier", default-features = false }
+swc_ecma_minifier = { version = "65.0.6", path = "../swc_ecma_minifier", default-features = false }
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
