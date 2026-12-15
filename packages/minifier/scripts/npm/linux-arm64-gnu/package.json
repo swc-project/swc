@@ -1,6 +1,6 @@
 {
     "name": "@swc/minifier-linux-arm64-gnu",
-    "version": "1.16.30",
+    "version": "1.16.31-nightly-20261215.1",
     "os": [
         "linux"
     ],

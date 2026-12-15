@@ -1,6 +1,6 @@
 {
     "name": "@swc/core",
-    "version": "1.16.30",
+    "version": "1.16.31-nightly-20261215.1",
     "description": "Super-fast alternative for babel",
     "homepage": "https://swc.rs",
     "main": "./index.js",

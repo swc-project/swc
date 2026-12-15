@@ -6,7 +6,7 @@ license     = { workspace = true }
 name        = "binding_nodejs_support_wasm"
 publish     = false
 repository  = { workspace = true }
-version     = "1.16.30"
+version     = "1.16.31-nightly-20261215.1"
 
 [lib]
 bench      = false

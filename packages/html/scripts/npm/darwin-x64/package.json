@@ -1,6 +1,6 @@
 {
     "name": "@swc/html-darwin-x64",
-    "version": "1.16.30",
+    "version": "1.16.31-nightly-20261215.1",
     "os": [
         "darwin"
     ],

@@ -5,7 +5,7 @@ license    = { workspace = true }
 name       = "binding_es_ast_viewer"
 publish    = false
 repository = { workspace = true }
-version    = "1.16.30"
+version    = "1.16.31-nightly-20261215.1"
 
 [dependencies]
 anyhow       = { workspace = true, default-features = false }
