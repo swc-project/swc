@@ -352,3 +352,20 @@ fn does_not_record_synthetic_bindings_as_original_variables() {
     let root = decode_first_original_scope(&map_json);
     assert_eq!(root.variables, vec!["original".to_string()]);
 }
+
+#[test]
+fn records_exported_declarations() {
+    let (map_json, _) = print_program_map(
+        "export class Klass {}\nexport function fn1() {}\nexport const value = 1;\nexport default \
+         function fn2() {}\n",
+        true,
+        None,
+        |_| {},
+    );
+
+    let root = decode_first_original_scope(&map_json);
+    assert_eq!(root.kind.as_deref(), Some("module"));
+    let mut variables = root.variables.clone();
+    variables.sort();
+    assert_eq!(variables, vec!["Klass", "fn1", "fn2", "value"]);
+}
