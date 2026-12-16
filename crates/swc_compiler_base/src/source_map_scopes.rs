@@ -1,5 +1,21 @@
+//! Encoding of the ECMA-426 source map `scopes` proposal
+//! (<https://github.com/tc39/ecma426/blob/main/proposals/scopes.md>).
+//!
+//! The scope records are collected by the code generator (see
+//! [`swc_ecma_codegen::text_writer::JsWriter::new_with_scopes`]). Typical
+//! usage:
+//!
+//! 1. Emit the program with a
+//!    [`JsWriter`](swc_ecma_codegen::text_writer::JsWriter) created via
+//!    `new_with_scopes`.
+//! 2. Register [`collect_additional_names`] in the `names` of the source map
+//!    (e.g. via [`swc_common::source_map::SourceMapGenConfig::for_each_additional_name`])
+//!    while building it.
+//! 3. Call [`encode_scopes`] and store the result with
+//!    [`swc_sourcemap::SourceMap::set_scopes`].
+
 use rustc_hash::{FxHashMap, FxHashSet};
-use swc_common::{FileName, SourceMap as CommonSourceMap, Span};
+use swc_common::{FileName, SourceMapper, Span};
 use swc_ecma_codegen::text_writer::ScopeRecord;
 
 #[derive(Debug, Clone, Copy)]
@@ -51,6 +67,12 @@ struct GeneratedState {
     prev_definition: i64,
 }
 
+/// Returns the strings that [`encode_scopes`] references from the `names` of
+/// the source map (scope kinds, scope names, variable names and binding
+/// expressions), in a stable order and without duplicates.
+///
+/// These have to be added to the source map's `names` before calling
+/// [`encode_scopes`], otherwise encoding fails.
 pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
     let mut names = vec![];
     let mut seen = FxHashSet::default();
@@ -83,9 +105,21 @@ pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
     names
 }
 
+/// Encodes `scopes` as the value of the source map `scopes` field.
+///
+/// - `cm` is used to resolve the original spans of the scopes, e.g. the
+///   [`swc_common::SourceMap`] used for parsing.
+/// - `map` is the source map built for the generated code. Its `sources` and
+///   `names` are used to resolve indices, so it must contain the names returned
+///   by [`collect_additional_names`].
+/// - `source_name_for_file` must map a file name to the corresponding entry in
+///   the `sources` of `map` (i.e. the same mapping used when building `map`).
+///
+/// Returns `None` if there is nothing to encode or a referenced name is
+/// missing from `map`.
 pub fn encode_scopes(
     scopes: &[ScopeRecord],
-    cm: &CommonSourceMap,
+    cm: &dyn SourceMapper,
     map: &swc_sourcemap::SourceMap,
     mut source_name_for_file: impl FnMut(&FileName) -> String,
 ) -> Option<String> {
@@ -392,7 +426,7 @@ fn build_generated_range_tree(
 }
 
 fn span_to_original_position(
-    cm: &CommonSourceMap,
+    cm: &dyn SourceMapper,
     span: Span,
     source_name_for_file: &mut impl FnMut(&FileName) -> String,
 ) -> Option<(String, Pos, Pos)> {
