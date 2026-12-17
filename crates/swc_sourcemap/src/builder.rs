@@ -14,6 +14,7 @@ use url::Url;
 
 use crate::{
     errors::Result,
+    scopes::Scopes,
     types::{RawToken, SourceMap, Token},
 };
 
@@ -34,6 +35,7 @@ pub struct SourceMapBuilder {
     sources_mapping: Vec<u32>,
     ignore_list: BTreeSet<u32>,
     debug_id: Option<DebugId>,
+    scopes: Option<Scopes>,
 }
 
 #[cfg(any(unix, windows, target_os = "redox"))]
@@ -68,6 +70,7 @@ impl SourceMapBuilder {
             sources_mapping: vec![],
             ignore_list: BTreeSet::default(),
             debug_id: None,
+            scopes: None,
         }
     }
 
@@ -109,6 +112,11 @@ impl SourceMapBuilder {
             self.sources_mapping.push(old_id);
         }
         id
+    }
+
+    /// Returns the number of registered sources.
+    pub fn get_source_count(&self) -> u32 {
+        self.sources.len() as u32
     }
 
     /// Changes the source name for an already set source.
@@ -303,8 +311,50 @@ impl SourceMapBuilder {
         std::mem::take(&mut self.sources_mapping)
     }
 
+    /// Sets the scope information (the ECMA-426 `scopes` field).
+    ///
+    /// The entries of [`Scopes::original`] are indexed by the source IDs that
+    /// [`add_source`](Self::add_source) returns. The builder adds every name
+    /// that the scopes refer to to `names`, and encodes the field in
+    /// [`into_sourcemap`](Self::into_sourcemap). Empty scope information is not
+    /// emitted.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a generated range refers to an original scope that does not
+    /// exist, or if its bindings do not match the variables of that scope.
+    pub fn set_scopes(&mut self, scopes: Option<Scopes>) {
+        if let Some(scopes) = &scopes {
+            scopes.validate();
+        }
+        self.scopes = scopes;
+    }
+
+    /// Returns the scope information set with [`set_scopes`](Self::set_scopes).
+    pub fn get_scopes(&self) -> Option<&Scopes> {
+        self.scopes.as_ref()
+    }
+
     /// Converts the builder into a sourcemap.
-    pub fn into_sourcemap(self) -> SourceMap {
+    ///
+    /// # Panics
+    ///
+    /// Panics if the scope information has original scopes for more sources
+    /// than the builder has.
+    pub fn into_sourcemap(mut self) -> SourceMap {
+        // Encode the scopes first, because encoding adds names.
+        let scopes = self.scopes.take().and_then(|scopes| {
+            assert!(
+                scopes.original.len() <= self.sources.len(),
+                "scopes have original scopes for {} sources, but the source map has only {} \
+                 sources",
+                scopes.original.len(),
+                self.sources.len()
+            );
+            let source_count = self.sources.len();
+            scopes.encode(source_count, |name| self.add_name(name.clone()))
+        });
+
         let contents = if !self.source_contents.is_empty() {
             Some(self.source_contents)
         } else {
@@ -314,6 +364,7 @@ impl SourceMapBuilder {
         let mut sm = SourceMap::new(self.file, self.tokens, self.names, self.sources, contents);
         sm.set_source_root(self.source_root);
         sm.set_debug_id(self.debug_id);
+        sm.set_scopes(scopes);
         for ignored_src_id in self.ignore_list {
             sm.add_to_ignore_list(ignored_src_id);
         }

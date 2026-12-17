@@ -53,6 +53,7 @@ pub use crate::{
     },
     errors::{Error, Result},
     hermes::SourceMapHermes,
+    scopes::{GeneratedRange, OriginalScope, ScopePosition, Scopes},
     sourceview::SourceView,
     types::{
         DecodedMap, NameIter, RawToken, RewriteOptions, SourceContentsIter, SourceIter, SourceMap,
@@ -70,6 +71,7 @@ mod hermes;
 mod js_identifiers;
 mod jsontypes;
 pub mod lazy;
+mod scopes;
 mod sourceview;
 mod types;
 mod utils;
