@@ -1,81 +1,75 @@
-use rustc_hash::{FxHashMap, FxHashSet};
-use swc_common::{FileName, SourceMap as CommonSourceMap, Span};
+//! Source maps with the ECMA-426 `scopes` field
+//! (<https://github.com/tc39/ecma426/blob/main/proposals/scopes.md>).
+//!
+//! The code generator collects the scope records (see
+//! [`JsWriter::new_with_scopes`](swc_ecma_codegen::text_writer::JsWriter::new_with_scopes)).
+//! [`build_source_map_with_scopes`] builds a source map from the mappings and
+//! the scope records of the same emit.
+
+use bytes_str::BytesStr;
+use rustc_hash::FxHashSet;
+use swc_common::{
+    source_map::{Files, ScopePositionResolver, SourceMapGenConfig},
+    BytePos, FileName, LineCol,
+};
 use swc_ecma_codegen::text_writer::ScopeRecord;
+use swc_sourcemap::{GeneratedRange, OriginalScope, ScopePosition, Scopes};
 
-#[derive(Debug, Clone, Copy)]
-struct Pos {
-    line: u32,
-    column: u32,
+/// Builds a source map with the scope information of `scopes`.
+///
+/// `files`, `mappings`, and `config` are the same as for
+/// [`swc_common::source_map::build_source_map`], and `scopes` are the scope
+/// records that the code generator collected while it emitted `mappings`.
+///
+/// The original scopes use the same sources and positions as the mappings,
+/// and the names that they refer to are added to the source map. Thus,
+/// `config` does not need to know about the scopes.
+///
+/// Composition with an input source map is not supported. Set `sourceRoot`
+/// on the result if needed.
+pub fn build_source_map_with_scopes(
+    files: &impl Files,
+    mappings: &[(BytePos, LineCol)],
+    scopes: &[ScopeRecord],
+    config: &impl SourceMapGenConfig,
+) -> swc_sourcemap::SourceMap {
+    // The builder adds the names that the scopes refer to when it encodes
+    // them. Registering them first, in the order of the scope records, keeps
+    // the order of `names` stable and independent of the tree layout.
+    let scope_names = collect_scope_names(scopes);
+    let config = WithScopeNames {
+        inner: config,
+        names: &scope_names,
+    };
+
+    swc_common::source_map::build_source_map_with_scopes(files, mappings, &config, |resolver| {
+        convert_scopes(scopes, resolver)
+    })
 }
 
-#[derive(Debug, Clone)]
-struct OriginalScopeNode {
-    source_idx: u32,
-    start: Pos,
-    end: Pos,
-    kind: Option<String>,
-    name: Option<String>,
-    is_stack_frame: bool,
-    variables: Vec<String>,
-    children: Vec<usize>,
-}
-
-#[derive(Debug, Clone)]
-struct GeneratedRangeNode {
-    start: Pos,
-    end: Pos,
-    is_stack_frame: bool,
-    is_hidden: bool,
-    original_scope: Option<usize>,
-    bindings: Vec<Option<String>>,
-    children: Vec<usize>,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct OriginalPosState {
-    prev_line: u32,
-    prev_column: u32,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct OriginalNameState {
-    prev_name: i64,
-    prev_kind: i64,
-    prev_variable: i64,
-}
-
-#[derive(Debug, Clone, Copy)]
-struct GeneratedState {
-    prev_line: u32,
-    prev_column: u32,
-    prev_definition: i64,
-}
-
-pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
+/// Returns the strings that `scopes` refer to, in a stable order and without
+/// duplicates.
+fn collect_scope_names<'a>(scopes: &'a [ScopeRecord]) -> Vec<&'a str> {
     let mut names = vec![];
     let mut seen = FxHashSet::default();
+    let mut add = |name: &'a str| {
+        if seen.insert(name) {
+            names.push(name);
+        }
+    };
 
     for scope in scopes {
-        let kind = scope.kind.as_str().to_string();
-        if seen.insert(kind.clone()) {
-            names.push(kind);
-        }
+        add(scope.kind.as_str());
 
         if let Some(name) = &scope.name {
-            if seen.insert(name.clone()) {
-                names.push(name.clone());
-            }
+            add(name);
         }
 
         for binding in &scope.bindings {
-            if seen.insert(binding.name.clone()) {
-                names.push(binding.name.clone());
-            }
+            add(&binding.name);
 
             if let Some(expr) = &binding.expression {
-                if seen.insert(expr.clone()) {
-                    names.push(expr.clone());
-                }
+                add(expr);
             }
         }
     }
@@ -83,560 +77,307 @@ pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
     names
 }
 
-pub fn encode_scopes(
+/// A [SourceMapGenConfig] that reports the scope names before the additional
+/// names of `inner`.
+struct WithScopeNames<'a, C: ?Sized> {
+    inner: &'a C,
+    names: &'a [&'a str],
+}
+
+impl<C: SourceMapGenConfig + ?Sized> SourceMapGenConfig for WithScopeNames<'_, C> {
+    fn file_name_to_source(&self, f: &FileName) -> String {
+        self.inner.file_name_to_source(f)
+    }
+
+    fn name_for_bytepos(&self, bpos: BytePos) -> Option<&str> {
+        self.inner.name_for_bytepos(bpos)
+    }
+
+    fn for_each_additional_name(&self, op: &mut dyn FnMut(&str)) {
+        for name in self.names {
+            op(name);
+        }
+        self.inner.for_each_additional_name(op);
+    }
+
+    fn inline_sources_content(&self, f: &FileName) -> bool {
+        self.inner.inline_sources_content(f)
+    }
+
+    fn emit_columns(&self, f: &FileName) -> bool {
+        self.inner.emit_columns(f)
+    }
+
+    fn skip(&self, f: &FileName) -> bool {
+        self.inner.skip(f)
+    }
+
+    fn ignore_list(&self, f: &FileName) -> bool {
+        self.inner.ignore_list(f)
+    }
+}
+
+/// An original scope while the trees are built. The children are indices
+/// into the node list.
+struct OriginalNode {
+    source: u32,
+    scope: OriginalScope,
+    children: Vec<usize>,
+}
+
+/// Converts the flat scope records into the original scope trees (one per
+/// source) and the generated range trees.
+fn convert_scopes(
     scopes: &[ScopeRecord],
-    cm: &CommonSourceMap,
-    map: &swc_sourcemap::SourceMap,
-    mut source_name_for_file: impl FnMut(&FileName) -> String,
-) -> Option<String> {
+    resolver: &mut ScopePositionResolver<'_>,
+) -> Option<Scopes> {
     if scopes.is_empty() {
         return None;
     }
 
-    let source_count = map.get_source_count() as usize;
-    if source_count == 0 {
-        return None;
-    }
-
-    let mut source_name_to_idx = FxHashMap::default();
-    for idx in 0..map.get_source_count() {
-        let source = map.get_source(idx)?.to_string();
-        source_name_to_idx.insert(source, idx);
-    }
-
-    let mut name_to_idx = FxHashMap::default();
-    for (idx, name) in map.names().enumerate() {
-        name_to_idx.insert(name.to_string(), idx as u32);
-    }
+    let parent_of = |scope: &ScopeRecord| {
+        scope
+            .parent
+            .and_then(|p| usize::try_from(p).ok())
+            .filter(|parent| *parent < scopes.len())
+    };
 
     let mut generated_children = vec![Vec::new(); scopes.len()];
     let mut generated_roots = vec![];
     for (idx, scope) in scopes.iter().enumerate() {
-        let parent = scope
-            .parent
-            .and_then(|p| usize::try_from(p).ok())
-            .filter(|parent| *parent < scopes.len());
-        if let Some(parent) = parent {
+        if let Some(parent) = parent_of(scope) {
             generated_children[parent].push(idx);
         } else {
             generated_roots.push(idx);
         }
     }
 
-    let mut original_nodes: Vec<OriginalScopeNode> = vec![];
-    let mut original_roots_by_source: Vec<Vec<usize>> = vec![vec![]; source_count];
-    let mut scope_to_original: Vec<Option<usize>> = vec![None; scopes.len()];
+    // Build the original scopes. A scope is nested in the nearest ancestor
+    // that has an original scope in the same source.
+    let mut nodes: Vec<OriginalNode> = vec![];
+    let mut roots_by_source: Vec<Vec<usize>> = vec![];
+    let mut scope_to_node: Vec<Option<usize>> = vec![None; scopes.len()];
 
     for (scope_idx, scope) in scopes.iter().enumerate() {
-        let Some((source_idx, start, end)) = scope
+        let Some((source, start, end)) = scope
             .original_span
-            .and_then(|span| span_to_original_position(cm, span, &mut source_name_for_file))
-            .and_then(|(source_name, start, end)| {
-                source_name_to_idx
-                    .get(&source_name)
-                    .copied()
-                    .map(|source_idx| (source_idx, start, end))
-            })
+            .and_then(|span| resolver.resolve_span(span))
         else {
             continue;
         };
 
-        let mut parent = scope
-            .parent
-            .and_then(|p| usize::try_from(p).ok())
-            .filter(|parent| *parent < scopes.len());
-        let mut parent_original = None;
+        let mut parent = parent_of(scope);
+        let mut parent_node = None;
         while let Some(parent_scope_idx) = parent {
-            if let Some(parent_original_idx) = scope_to_original[parent_scope_idx] {
-                if original_nodes[parent_original_idx].source_idx == source_idx {
-                    parent_original = Some(parent_original_idx);
+            if let Some(node_idx) = scope_to_node[parent_scope_idx] {
+                if nodes[node_idx].source == source {
+                    parent_node = Some(node_idx);
                     break;
                 }
             }
-            parent = scopes[parent_scope_idx]
-                .parent
-                .and_then(|p| usize::try_from(p).ok())
-                .filter(|next_parent| *next_parent < scopes.len());
+            parent = parent_of(&scopes[parent_scope_idx]);
         }
 
-        let original_idx = original_nodes.len();
-        original_nodes.push(OriginalScopeNode {
-            source_idx,
-            start,
-            end,
-            kind: Some(scope.kind.as_str().to_string()),
-            name: scope.name.clone(),
-            is_stack_frame: scope.is_stack_frame,
-            variables: scope
-                .bindings
-                .iter()
-                .map(|binding| binding.name.clone())
-                .collect(),
+        let node_idx = nodes.len();
+        nodes.push(OriginalNode {
+            source,
+            scope: OriginalScope {
+                start,
+                end,
+                name: scope.name.as_deref().map(BytesStr::from_str_slice),
+                kind: Some(BytesStr::from_static(scope.kind.as_str())),
+                is_stack_frame: scope.is_stack_frame,
+                variables: scope
+                    .bindings
+                    .iter()
+                    .map(|binding| BytesStr::from_str_slice(&binding.name))
+                    .collect(),
+                children: vec![],
+            },
             children: vec![],
         });
-        scope_to_original[scope_idx] = Some(original_idx);
+        scope_to_node[scope_idx] = Some(node_idx);
 
-        if let Some(parent_original_idx) = parent_original {
-            original_nodes[parent_original_idx]
-                .children
-                .push(original_idx);
+        if let Some(parent_node) = parent_node {
+            nodes[parent_node].children.push(node_idx);
         } else {
-            original_roots_by_source[source_idx as usize].push(original_idx);
+            let source = source as usize;
+            if roots_by_source.len() <= source {
+                roots_by_source.resize_with(source + 1, Vec::new);
+            }
+            roots_by_source[source].push(node_idx);
         }
     }
 
-    for roots in &mut original_roots_by_source {
+    // The encoding allows one tree per source. Wrap several top-level scopes
+    // of a source in a synthetic module scope.
+    for roots in &mut roots_by_source {
         if roots.len() <= 1 {
             continue;
         }
 
-        let mut min_start = original_nodes[roots[0]].start;
-        let mut max_end = original_nodes[roots[0]].end;
-        for &root in roots.iter() {
-            let start = original_nodes[root].start;
-            if (start.line, start.column) < (min_start.line, min_start.column) {
-                min_start = start;
-            }
-
-            let end = original_nodes[root].end;
-            if (end.line, end.column) > (max_end.line, max_end.column) {
-                max_end = end;
-            }
-        }
-
-        let source_idx = original_nodes[roots[0]].source_idx;
-        let synthetic_root = original_nodes.len();
-        original_nodes.push(OriginalScopeNode {
-            source_idx,
-            start: min_start,
-            end: max_end,
-            kind: Some("module".to_string()),
-            name: None,
-            is_stack_frame: false,
-            variables: vec![],
+        let start = roots.iter().map(|&root| nodes[root].scope.start).min()?;
+        let end = roots.iter().map(|&root| nodes[root].scope.end).max()?;
+        let source = nodes[roots[0]].source;
+        let synthetic_root = nodes.len();
+        nodes.push(OriginalNode {
+            source,
+            scope: OriginalScope {
+                start,
+                end,
+                kind: Some(BytesStr::from_static("module")),
+                ..Default::default()
+            },
             children: std::mem::take(roots),
         });
         roots.push(synthetic_root);
     }
 
-    let mut generated_nodes = vec![];
-    let mut generated_top_level = vec![];
-    for &root in &generated_roots {
-        let generated_root = build_generated_range_tree(
-            root,
-            scopes,
-            &generated_children,
-            &scope_to_original,
-            &original_nodes,
-            &mut generated_nodes,
-        );
-        generated_top_level.push(generated_root);
-    }
-
-    let mut definition_indices = FxHashMap::default();
-    let mut next_definition = 0usize;
-    let mut has_original_scopes = false;
-    for roots in &original_roots_by_source {
-        if roots.is_empty() {
-            continue;
-        }
-        has_original_scopes = true;
-        let root = roots[0];
-        assign_definition_indices(
-            root,
-            &original_nodes,
-            &mut definition_indices,
-            &mut next_definition,
-        );
-    }
-
-    for range in &generated_nodes {
-        if let Some(original_scope) = range.original_scope {
-            if !definition_indices.contains_key(&original_scope) {
-                return None;
-            }
+    // Number the original scopes in pre-order, in the order of the sources.
+    // This is the definition index that generated ranges refer to.
+    let mut definitions = vec![None; nodes.len()];
+    let mut next_definition = 0;
+    for roots in &roots_by_source {
+        if let Some(&root) = roots.first() {
+            assign_definitions(root, &nodes, &mut definitions, &mut next_definition);
         }
     }
 
-    let mut items = vec![];
-
-    if has_original_scopes {
-        let mut original_name_state = OriginalNameState {
-            prev_name: 0,
-            prev_kind: 0,
-            prev_variable: 0,
-        };
-
-        let mut source_items = vec![];
-        for roots in &original_roots_by_source {
-            if roots.is_empty() {
-                source_items.push(String::new());
-                continue;
-            }
-
-            let mut tree_items = vec![];
-            let mut pos_state = OriginalPosState {
-                prev_line: 0,
-                prev_column: 0,
-            };
-            encode_original_scope(
-                roots[0],
-                &original_nodes,
-                &name_to_idx,
-                &mut original_name_state,
-                &mut pos_state,
-                &mut tree_items,
-            )?;
-            source_items.push(tree_items.join(","));
-        }
-
-        items.push(source_items.join(","));
-    }
-
-    if !generated_top_level.is_empty() {
-        let mut generated_items = vec![];
-        let mut generated_state = GeneratedState {
-            prev_line: 0,
-            prev_column: 0,
-            prev_definition: 0,
-        };
-
-        for &root in &generated_top_level {
-            encode_generated_range(
+    let generated = generated_roots
+        .iter()
+        .map(|&root| {
+            build_generated_range(
                 root,
-                &generated_nodes,
-                &name_to_idx,
-                &definition_indices,
-                &mut generated_state,
-                &mut generated_items,
-            )?;
-        }
+                scopes,
+                &generated_children,
+                &scope_to_node,
+                &nodes,
+                &definitions,
+            )
+        })
+        .collect();
 
-        if !generated_items.is_empty() {
-            items.push(generated_items.join(","));
-        }
-    }
+    // Move the original scopes into their trees. Children are taken before
+    // their parent is built, so each node is taken once.
+    let mut nodes = nodes.into_iter().map(Some).collect::<Vec<_>>();
+    let original = roots_by_source
+        .iter()
+        .map(|roots| {
+            roots
+                .first()
+                .map(|&root| take_original_tree(root, &mut nodes))
+        })
+        .collect();
 
-    let scopes = items.join(",");
-    if scopes.is_empty() {
+    let scopes = Scopes {
+        original,
+        generated,
+    };
+
+    // Keep the earlier behavior: a source map without sources has no scope
+    // information.
+    if scopes.is_empty() || resolver.source_count() == 0 {
         None
     } else {
         Some(scopes)
     }
 }
 
-fn build_generated_range_tree(
+fn assign_definitions(
+    node_idx: usize,
+    nodes: &[OriginalNode],
+    definitions: &mut [Option<u32>],
+    next_definition: &mut u32,
+) {
+    definitions[node_idx] = Some(*next_definition);
+    *next_definition += 1;
+    for &child in &nodes[node_idx].children {
+        assign_definitions(child, nodes, definitions, next_definition);
+    }
+}
+
+fn take_original_tree(node_idx: usize, nodes: &mut [Option<OriginalNode>]) -> OriginalScope {
+    let node = nodes[node_idx]
+        .take()
+        .expect("each original scope has exactly one parent");
+    let mut scope = node.scope;
+    scope.children = node
+        .children
+        .iter()
+        .map(|&child| take_original_tree(child, nodes))
+        .collect();
+    scope
+}
+
+fn build_generated_range(
     scope_idx: usize,
     scopes: &[ScopeRecord],
     children_by_scope: &[Vec<usize>],
-    scope_to_original: &[Option<usize>],
-    original_nodes: &[OriginalScopeNode],
-    generated_nodes: &mut Vec<GeneratedRangeNode>,
-) -> usize {
+    scope_to_node: &[Option<usize>],
+    nodes: &[OriginalNode],
+    definitions: &[Option<u32>],
+) -> GeneratedRange {
     let scope = &scopes[scope_idx];
-    let original_scope = scope_to_original[scope_idx];
-    let bindings = if let Some(original_scope_idx) = original_scope {
-        original_nodes[original_scope_idx]
+    let node_idx = scope_to_node[scope_idx];
+
+    // The value of each variable of the original scope in this range.
+    let bindings = match node_idx {
+        Some(node_idx) => nodes[node_idx]
+            .scope
             .variables
             .iter()
             .map(|name| {
                 scope
                     .bindings
                     .iter()
-                    .find(|binding| &binding.name == name)
-                    .and_then(|binding| binding.expression.clone())
+                    .find(|binding| binding.name == **name)
+                    .and_then(|binding| binding.expression.as_deref())
+                    .map(BytesStr::from_str_slice)
             })
-            .collect()
-    } else {
-        vec![]
+            .collect(),
+        None => vec![],
     };
 
-    let generated_idx = generated_nodes.len();
-    generated_nodes.push(GeneratedRangeNode {
-        start: Pos {
-            line: scope.generated_start.line,
-            column: scope.generated_start.col,
-        },
-        end: scope
-            .generated_end
-            .map(|end| Pos {
-                line: end.line,
-                column: end.col,
-            })
-            .unwrap_or(Pos {
-                line: scope.generated_start.line,
-                column: scope.generated_start.col,
-            }),
+    let start = ScopePosition::new(scope.generated_start.line, scope.generated_start.col);
+    let end = scope
+        .generated_end
+        .map(|end| ScopePosition::new(end.line, end.col))
+        .unwrap_or(start);
+
+    GeneratedRange {
+        start,
+        end,
         is_stack_frame: scope.is_stack_frame,
         is_hidden: scope.is_hidden,
-        original_scope,
+        definition: node_idx.and_then(|node_idx| definitions[node_idx]),
         bindings,
-        children: vec![],
-    });
-
-    for &child_scope_idx in &children_by_scope[scope_idx] {
-        let child_generated_idx = build_generated_range_tree(
-            child_scope_idx,
-            scopes,
-            children_by_scope,
-            scope_to_original,
-            original_nodes,
-            generated_nodes,
-        );
-        generated_nodes[generated_idx]
-            .children
-            .push(child_generated_idx);
+        children: children_by_scope[scope_idx]
+            .iter()
+            .map(|&child| {
+                build_generated_range(
+                    child,
+                    scopes,
+                    children_by_scope,
+                    scope_to_node,
+                    nodes,
+                    definitions,
+                )
+            })
+            .collect(),
     }
-
-    generated_idx
-}
-
-fn span_to_original_position(
-    cm: &CommonSourceMap,
-    span: Span,
-    source_name_for_file: &mut impl FnMut(&FileName) -> String,
-) -> Option<(String, Pos, Pos)> {
-    if span.lo().is_dummy() || span.hi().is_dummy() {
-        return None;
-    }
-
-    let start = cm.lookup_char_pos(span.lo());
-    let end = cm.lookup_char_pos(span.hi());
-    if start.line == 0 || end.line == 0 {
-        return None;
-    }
-
-    let source_name = source_name_for_file(&start.file.name);
-    Some((
-        source_name,
-        Pos {
-            line: start.line as u32 - 1,
-            column: start.col.0 as u32,
-        },
-        Pos {
-            line: end.line as u32 - 1,
-            column: end.col.0 as u32,
-        },
-    ))
-}
-
-fn assign_definition_indices(
-    node_idx: usize,
-    nodes: &[OriginalScopeNode],
-    definition_indices: &mut FxHashMap<usize, usize>,
-    next_definition: &mut usize,
-) {
-    definition_indices.insert(node_idx, *next_definition);
-    *next_definition += 1;
-    for &child in &nodes[node_idx].children {
-        assign_definition_indices(child, nodes, definition_indices, next_definition);
-    }
-}
-
-fn encode_original_scope(
-    node_idx: usize,
-    nodes: &[OriginalScopeNode],
-    name_to_idx: &FxHashMap<String, u32>,
-    name_state: &mut OriginalNameState,
-    pos_state: &mut OriginalPosState,
-    out: &mut Vec<String>,
-) -> Option<()> {
-    let node = &nodes[node_idx];
-
-    let name_idx = node
-        .name
-        .as_ref()
-        .and_then(|name| name_to_idx.get(name).copied());
-    let kind_idx = node
-        .kind
-        .as_ref()
-        .and_then(|kind| name_to_idx.get(kind).copied());
-
-    let line_delta = node.start.line.saturating_sub(pos_state.prev_line);
-    let column = if line_delta == 0 {
-        node.start.column.saturating_sub(pos_state.prev_column)
-    } else {
-        node.start.column
-    };
-
-    let mut flags = 0u32;
-    if name_idx.is_some() {
-        flags |= 0x1;
-    }
-    if kind_idx.is_some() {
-        flags |= 0x2;
-    }
-    if node.is_stack_frame {
-        flags |= 0x4;
-    }
-
-    let mut start_item = String::new();
-    start_item.push_str(&encode_u(1));
-    start_item.push_str(&encode_u(flags as u64));
-    start_item.push_str(&encode_u(line_delta as u64));
-    start_item.push_str(&encode_u(column as u64));
-    if let Some(name_idx) = name_idx {
-        let delta = i64::from(name_idx) - name_state.prev_name;
-        start_item.push_str(&encode_s(delta));
-        name_state.prev_name = i64::from(name_idx);
-    }
-    if let Some(kind_idx) = kind_idx {
-        let delta = i64::from(kind_idx) - name_state.prev_kind;
-        start_item.push_str(&encode_s(delta));
-        name_state.prev_kind = i64::from(kind_idx);
-    }
-    out.push(start_item);
-
-    pos_state.prev_line = node.start.line;
-    pos_state.prev_column = node.start.column;
-
-    if !node.variables.is_empty() {
-        let mut variable_item = String::new();
-        variable_item.push_str(&encode_u(3));
-        for variable in &node.variables {
-            let idx = i64::from(*name_to_idx.get(variable)?);
-            let delta = idx - name_state.prev_variable;
-            variable_item.push_str(&encode_s(delta));
-            name_state.prev_variable = idx;
-        }
-        out.push(variable_item);
-    }
-
-    for &child in &node.children {
-        encode_original_scope(child, nodes, name_to_idx, name_state, pos_state, out)?;
-    }
-
-    let end_line_delta = node.end.line.saturating_sub(pos_state.prev_line);
-    let end_column = if end_line_delta == 0 {
-        node.end.column.saturating_sub(pos_state.prev_column)
-    } else {
-        node.end.column
-    };
-    let mut end_item = String::new();
-    end_item.push_str(&encode_u(2));
-    end_item.push_str(&encode_u(end_line_delta as u64));
-    end_item.push_str(&encode_u(end_column as u64));
-    out.push(end_item);
-
-    pos_state.prev_line = node.end.line;
-    pos_state.prev_column = node.end.column;
-
-    Some(())
-}
-
-fn encode_generated_range(
-    node_idx: usize,
-    nodes: &[GeneratedRangeNode],
-    name_to_idx: &FxHashMap<String, u32>,
-    definition_indices: &FxHashMap<usize, usize>,
-    state: &mut GeneratedState,
-    out: &mut Vec<String>,
-) -> Option<()> {
-    let node = &nodes[node_idx];
-
-    let line_delta = node.start.line.saturating_sub(state.prev_line);
-    let has_line = line_delta != 0;
-    let mut flags = 0u32;
-    if has_line {
-        flags |= 0x1;
-    }
-    if node.original_scope.is_some() {
-        flags |= 0x2;
-    }
-    if node.is_stack_frame {
-        flags |= 0x4;
-    }
-    if node.is_hidden {
-        flags |= 0x8;
-    }
-
-    let mut start_item = String::new();
-    start_item.push_str(&encode_u(4));
-    start_item.push_str(&encode_u(flags as u64));
-    if has_line {
-        start_item.push_str(&encode_u(line_delta as u64));
-        start_item.push_str(&encode_u(node.start.column as u64));
-    } else {
-        let delta = node.start.column.saturating_sub(state.prev_column);
-        start_item.push_str(&encode_u(delta as u64));
-    }
-
-    if let Some(original_scope) = node.original_scope {
-        let def = *definition_indices.get(&original_scope)? as i64;
-        let delta = def - state.prev_definition;
-        start_item.push_str(&encode_s(delta));
-        state.prev_definition = def;
-    }
-    out.push(start_item);
-
-    state.prev_line = node.start.line;
-    state.prev_column = node.start.column;
-
-    if !node.bindings.is_empty() {
-        let mut binding_item = String::new();
-        binding_item.push_str(&encode_u(6));
-        for binding in &node.bindings {
-            let binding_idx = match binding {
-                Some(binding) => u64::from(*name_to_idx.get(binding)?) + 1,
-                None => 0,
-            };
-            binding_item.push_str(&encode_u(binding_idx));
-        }
-        out.push(binding_item);
-    }
-
-    for &child in &node.children {
-        encode_generated_range(child, nodes, name_to_idx, definition_indices, state, out)?;
-    }
-
-    let end_line_delta = node.end.line.saturating_sub(state.prev_line);
-    let mut end_item = String::new();
-    end_item.push_str(&encode_u(5));
-    if end_line_delta == 0 {
-        let delta = node.end.column.saturating_sub(state.prev_column);
-        end_item.push_str(&encode_u(delta as u64));
-    } else {
-        end_item.push_str(&encode_u(end_line_delta as u64));
-        end_item.push_str(&encode_u(node.end.column as u64));
-    }
-    out.push(end_item);
-
-    state.prev_line = node.end.line;
-    state.prev_column = node.end.column;
-
-    Some(())
-}
-
-fn encode_u(mut value: u64) -> String {
-    const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    loop {
-        let mut digit = (value & 0b1_1111) as u8;
-        value >>= 5;
-        if value != 0 {
-            digit |= 0b10_0000;
-        }
-        out.push(BASE64[digit as usize] as char);
-        if value == 0 {
-            break;
-        }
-    }
-    out
-}
-
-fn encode_s(value: i64) -> String {
-    let encoded = ((value.unsigned_abs()) << 1) | u64::from(value < 0);
-    encode_u(encoded)
 }
 
 #[cfg(test)]
 mod tests {
-    use swc_common::{BytePos, FileName, FilePathMapping, LineCol, SourceMap, Span, DUMMY_SP};
+    use swc_common::{
+        source_map::DefaultSourceMapGenConfig, BytePos, FileName, FilePathMapping, LineCol,
+        SourceMap, Span, DUMMY_SP,
+    };
     use swc_ecma_codegen::text_writer::{
         BindingStorage, ScopeBindingRecord, ScopeKind, ScopeRecord,
     };
 
-    use super::{collect_additional_names, encode_scopes};
+    use super::{build_source_map_with_scopes, collect_scope_names};
 
     fn make_scope(
         parent: Option<u32>,
@@ -645,7 +386,7 @@ mod tests {
         span: Span,
         start_col: u32,
         end_col: u32,
-        bindings: &[(&str, Option<&str>, BindingStorage)],
+        bindings: &[(&str, Option<&str>)],
     ) -> ScopeRecord {
         ScopeRecord {
             parent,
@@ -664,13 +405,17 @@ mod tests {
             name: name.map(str::to_string),
             bindings: bindings
                 .iter()
-                .map(|(name, expr, storage)| ScopeBindingRecord {
+                .map(|(name, expr)| ScopeBindingRecord {
                     name: (*name).to_string(),
                     expression: expr.map(str::to_string),
-                    storage: *storage,
+                    storage: BindingStorage::Lexical,
                 })
                 .collect(),
         }
+    }
+
+    fn names(map: &swc_sourcemap::SourceMap) -> Vec<&str> {
+        map.names().map(|name| &**name).collect()
     }
 
     #[test]
@@ -681,175 +426,140 @@ mod tests {
             "function foo(a){let b=a;}",
         );
 
-        let root_span = Span::new(fm.start_pos, fm.end_pos);
-        let fn_span = Span::new(fm.start_pos, fm.end_pos);
+        let file_span = Span::new(fm.start_pos, fm.end_pos);
         let block_span = Span::new(fm.start_pos + BytePos(15), fm.end_pos - BytePos(1));
-
         let scopes = vec![
             make_scope(
                 None,
                 ScopeKind::Global,
                 Some("global"),
-                root_span,
+                file_span,
                 0,
                 24,
-                &[("foo", Some("foo"), BindingStorage::Lexical)],
+                &[("foo", Some("foo"))],
             ),
             make_scope(
                 Some(0),
                 ScopeKind::Function,
                 Some("foo"),
-                fn_span,
+                file_span,
                 0,
                 24,
-                &[
-                    ("a", Some("a"), BindingStorage::Lexical),
-                    ("b", Some("b"), BindingStorage::Lexical),
-                ],
+                &[("a", Some("a")), ("b", Some("b"))],
             ),
             make_scope(Some(1), ScopeKind::Block, None, block_span, 15, 23, &[]),
         ];
 
-        let map = swc_sourcemap::SourceMap::from_slice(
-            br#"{
-                "version": 3,
-                "sources": ["input.js"],
-                "names": ["global", "function", "block", "foo", "a", "b"],
-                "mappings": "AAAA"
-            }"#,
-        )
-        .unwrap();
+        let map = build_source_map_with_scopes(&cm, &[], &scopes, &DefaultSourceMapGenConfig);
 
-        let encoded = encode_scopes(&scopes, &cm, &map, |file_name| file_name.to_string())
-            .expect("should encode");
-        assert!(!encoded.is_empty());
-        assert!(encoded.contains('B'));
-        assert!(encoded.contains('E'));
-        assert!(encoded.contains('G'));
+        // The names are added without help from the config.
+        assert_eq!(
+            names(&map),
+            ["global", "foo", "function", "a", "b", "block"]
+        );
+        // The encoder before the move to `swc_sourcemap` gives the same value
+        // for these names.
+        assert_eq!(
+            map.get_scopes().map(|v| &**v),
+            Some("BDAAAA,DC,BHAACE,DEC,BCAPG,CAJ,CAB,CAA,ECAA,GC,EGAC,GEF,ECPC,FI,FB,FA")
+        );
     }
 
     #[test]
-    fn fails_if_names_are_missing() {
+    fn emits_generated_ranges_without_original_scope() {
         let cm = SourceMap::new(FilePathMapping::empty());
         let fm = cm.new_source_file(FileName::Real("input.js".into()).into(), "let x = 1;");
-        let scope = make_scope(
-            None,
-            ScopeKind::Global,
-            Some("global"),
-            Span::new(fm.start_pos, fm.end_pos),
-            0,
-            10,
-            &[("x", Some("x"), BindingStorage::Lexical)],
+
+        let scope = ScopeRecord {
+            original_span: Some(DUMMY_SP),
+            ..make_scope(
+                None,
+                ScopeKind::Global,
+                None,
+                DUMMY_SP,
+                0,
+                10,
+                &[("x", Some("x"))],
+            )
+        };
+
+        let map = build_source_map_with_scopes(
+            &cm,
+            &[(fm.start_pos, LineCol { line: 0, col: 0 })],
+            &[scope],
+            &DefaultSourceMapGenConfig,
         );
-        let map = swc_sourcemap::SourceMap::from_slice(
-            br#"{
-                "version": 3,
-                "sources": ["input.js"],
-                "names": [],
-                "mappings": "AAAA"
-            }"#,
-        )
-        .unwrap();
 
-        assert!(encode_scopes(&[scope], &cm, &map, |file_name| file_name.to_string()).is_none());
+        assert_eq!(map.get_scopes().map(|v| &**v), Some("EAA,FK"));
     }
 
     #[test]
-    fn collects_scope_related_names() {
-        let scope = ScopeRecord {
-            parent: None,
-            generated_start: LineCol { line: 0, col: 0 },
-            generated_end: Some(LineCol { line: 0, col: 1 }),
-            original_span: Some(DUMMY_SP),
-            kind: ScopeKind::Function,
-            is_stack_frame: true,
-            is_hidden: false,
-            name: Some("foo".to_string()),
-            bindings: vec![
-                ScopeBindingRecord {
-                    name: "a".to_string(),
-                    expression: Some("a".to_string()),
-                    storage: BindingStorage::Lexical,
-                },
-                ScopeBindingRecord {
-                    name: "a".to_string(),
-                    expression: Some("a".to_string()),
-                    storage: BindingStorage::Lexical,
-                },
-            ],
-        };
-
-        let names = collect_additional_names(&[scope]);
-        assert!(names.iter().any(|i| i == "function"));
-        assert!(names.iter().any(|i| i == "foo"));
-        assert!(names.iter().any(|i| i == "a"));
-    }
-
-    #[test]
-    fn emits_generated_ranges_without_original_scope_definition() {
+    fn wraps_several_top_level_scopes_in_module_scope() {
         let cm = SourceMap::new(FilePathMapping::empty());
-        cm.new_source_file(FileName::Real("input.js".into()).into(), "let x = 1;");
+        let fm = cm.new_source_file(
+            FileName::Real("input.js".into()).into(),
+            "function f(){}function g(){}",
+        );
 
-        let scope = ScopeRecord {
-            parent: None,
-            generated_start: LineCol { line: 0, col: 0 },
-            generated_end: Some(LineCol { line: 0, col: 10 }),
-            original_span: Some(DUMMY_SP),
-            kind: ScopeKind::Global,
-            is_stack_frame: false,
-            is_hidden: false,
-            name: None,
-            bindings: vec![ScopeBindingRecord {
-                name: "x".to_string(),
-                expression: Some("x".to_string()),
-                storage: BindingStorage::Lexical,
-            }],
-        };
+        let scopes = vec![
+            make_scope(
+                None,
+                ScopeKind::Function,
+                Some("f"),
+                Span::new(fm.start_pos, fm.start_pos + BytePos(14)),
+                0,
+                14,
+                &[],
+            ),
+            make_scope(
+                None,
+                ScopeKind::Function,
+                Some("g"),
+                Span::new(fm.start_pos + BytePos(14), fm.end_pos),
+                14,
+                28,
+                &[],
+            ),
+        ];
 
-        let map = swc_sourcemap::SourceMap::from_slice(
-            br#"{
-                "version": 3,
-                "sources": ["input.js"],
-                "names": [],
-                "mappings": "AAAA"
-            }"#,
-        )
-        .unwrap();
+        let map = build_source_map_with_scopes(&cm, &[], &scopes, &DefaultSourceMapGenConfig);
 
-        let encoded =
-            encode_scopes(&[scope], &cm, &map, |file_name| file_name.to_string()).unwrap();
-        assert!(encoded.starts_with('E'));
-        assert!(!encoded.contains('B'));
-        assert!(!encoded.contains('G'));
+        // The synthetic scope has the kind `module`, so the kind is added to
+        // `names` even though no scope record has it.
+        assert!(names(&map).contains(&"module"));
+        let encoded = map.get_scopes().unwrap();
+        assert!(
+            encoded.starts_with("BCAAG,"),
+            "the synthetic root has a kind: {encoded}"
+        );
     }
 
     #[test]
     fn keeps_empty_original_scope_slot_for_source_without_scopes() {
         let cm = SourceMap::new(FilePathMapping::empty());
-        let fm = cm.new_source_file(FileName::Real("a.js".into()).into(), "let a = 1;");
+        let a = cm.new_source_file(FileName::Real("a.js".into()).into(), "let a = 1;");
+        let b = cm.new_source_file(FileName::Real("b.js".into()).into(), "let b = 1;");
         let scope = make_scope(
             None,
             ScopeKind::Global,
             None,
-            Span::new(fm.start_pos, fm.end_pos),
+            Span::new(a.start_pos, a.end_pos),
             0,
             10,
             &[],
         );
 
-        let map = swc_sourcemap::SourceMap::from_slice(
-            br#"{
-                "version": 3,
-                "sources": ["a.js", "b.js"],
-                "names": ["global"],
-                "mappings": "AAAA"
-            }"#,
-        )
-        .unwrap();
+        let map = build_source_map_with_scopes(
+            &cm,
+            &[
+                (a.start_pos, LineCol { line: 0, col: 0 }),
+                (b.start_pos, LineCol { line: 1, col: 0 }),
+            ],
+            &[scope],
+            &DefaultSourceMapGenConfig,
+        );
 
-        let encoded =
-            encode_scopes(&[scope], &cm, &map, |file_name| file_name.to_string()).unwrap();
-        assert!(encoded.contains(",,E"));
+        assert_eq!(map.get_scopes().map(|v| &**v), Some("BCAAA,CAK,,ECAA,FK"));
     }
 
     #[test]
@@ -860,77 +570,52 @@ mod tests {
             "function foo(a){return a;}",
         );
 
+        let span = Span::new(fm.start_pos, fm.end_pos);
         let scopes = vec![
             make_scope(
                 None,
                 ScopeKind::Global,
                 Some("global"),
-                Span::new(fm.start_pos, fm.end_pos),
+                span,
                 0,
                 24,
-                &[("foo", Some("foo"), BindingStorage::Lexical)],
+                &[("foo", Some("foo"))],
             ),
             make_scope(
                 Some(0),
                 ScopeKind::Function,
                 Some("foo"),
-                Span::new(fm.start_pos, fm.end_pos),
+                span,
                 0,
                 24,
-                &[("a", Some("a"), BindingStorage::Lexical)],
+                &[("a", Some("a"))],
             ),
         ];
 
-        let map = swc_sourcemap::SourceMap::from_slice(
-            br#"{
-                "version": 3,
-                "sources": ["input.js"],
-                "names": ["global", "function", "foo", "a"],
-                "mappings": "AAAA"
-            }"#,
-        )
-        .unwrap();
-
-        let first = encode_scopes(&scopes, &cm, &map, |file_name| file_name.to_string()).unwrap();
-        let second = encode_scopes(&scopes, &cm, &map, |file_name| file_name.to_string()).unwrap();
-        assert_eq!(first, second);
+        let first = build_source_map_with_scopes(&cm, &[], &scopes, &DefaultSourceMapGenConfig);
+        let second = build_source_map_with_scopes(&cm, &[], &scopes, &DefaultSourceMapGenConfig);
+        assert_eq!(first.get_scopes(), second.get_scopes());
+        assert_eq!(names(&first), names(&second));
     }
 
     #[test]
-    fn collects_additional_names_in_stable_order() {
+    fn collects_scope_names_in_stable_order() {
         let scope = ScopeRecord {
-            parent: None,
-            generated_start: LineCol { line: 0, col: 0 },
-            generated_end: Some(LineCol { line: 0, col: 1 }),
             original_span: Some(DUMMY_SP),
-            kind: ScopeKind::Function,
-            is_stack_frame: true,
-            is_hidden: false,
-            name: Some("fn".to_string()),
-            bindings: vec![
-                ScopeBindingRecord {
-                    name: "b".to_string(),
-                    expression: Some("expr".to_string()),
-                    storage: BindingStorage::Lexical,
-                },
-                ScopeBindingRecord {
-                    name: "a".to_string(),
-                    expression: Some("expr".to_string()),
-                    storage: BindingStorage::Lexical,
-                },
-            ],
+            ..make_scope(
+                None,
+                ScopeKind::Function,
+                Some("fn"),
+                DUMMY_SP,
+                0,
+                1,
+                &[("b", Some("expr")), ("a", Some("expr")), ("a", Some("a"))],
+            )
         };
 
-        let names = collect_additional_names(&[scope]);
         assert_eq!(
-            names,
-            vec![
-                "function".to_string(),
-                "fn".to_string(),
-                "b".to_string(),
-                "expr".to_string(),
-                "a".to_string(),
-            ]
+            collect_scope_names(&[scope]),
+            ["function", "fn", "b", "expr", "a"]
         );
     }
 }

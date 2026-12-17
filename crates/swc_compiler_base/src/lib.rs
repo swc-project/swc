@@ -31,7 +31,7 @@ use swc_ecma_parser::{
 };
 use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
-mod source_map_scopes;
+pub mod source_map_scopes;
 
 #[cfg(feature = "node")]
 #[napi_derive::napi(object)]
@@ -247,43 +247,29 @@ where
         panic!("The module contains only dummy spans\n{src}");
     }
 
-    let additional_scope_names = scope_buf
-        .as_deref()
-        .map(source_map_scopes::collect_additional_names)
-        .unwrap_or_default();
-
     let mut map = if source_map.enabled() {
-        Some(cm.build_source_map(
-            &src_map_buf,
-            orig,
-            SwcSourceMapConfig {
-                source_file_name,
-                output_path: output_path.as_deref(),
-                names: source_map_names,
-                additional_names: &additional_scope_names,
-                inline_sources_content,
-                emit_columns: emit_source_map_columns,
-                ignore_list: source_map_ignore_list,
-            },
-        ))
+        let config = SwcSourceMapConfig {
+            source_file_name,
+            output_path: output_path.as_deref(),
+            names: source_map_names,
+            inline_sources_content,
+            emit_columns: emit_source_map_columns,
+            ignore_list: source_map_ignore_list,
+        };
+
+        // `scope_buf` is `Some` only if scopes should be emitted, and then
+        // there is no input source map.
+        Some(match scope_buf.as_deref() {
+            Some(scopes) => {
+                source_map_scopes::build_source_map_with_scopes(&*cm, &src_map_buf, scopes, &config)
+            }
+            None => cm.build_source_map(&src_map_buf, orig, config),
+        })
     } else {
         None
     };
 
     if let Some(map) = &mut map {
-        if should_emit_scope_map {
-            if let Some(scope_buf) = scope_buf.as_deref() {
-                let encoded_scopes =
-                    source_map_scopes::encode_scopes(scope_buf, &cm, map, |file_name| {
-                        map_file_name_to_source(source_file_name, output_path.as_deref(), file_name)
-                    });
-
-                if let Some(scopes) = encoded_scopes {
-                    map.set_scopes(Some(scopes));
-                }
-            }
-        }
-
         if let Some(source_root) = source_root {
             map.set_source_root(Some(BytesStr::from_str_slice(source_root)))
         }
@@ -340,7 +326,6 @@ struct SwcSourceMapConfig<'a> {
     output_path: Option<&'a Path>,
 
     names: &'a FxHashMap<BytePos, Atom>,
-    additional_names: &'a [String],
 
     inline_sources_content: bool,
 
@@ -387,12 +372,6 @@ impl SourceMapGenConfig for SwcSourceMapConfig<'_> {
 
     fn name_for_bytepos(&self, pos: BytePos) -> Option<&str> {
         self.names.get(&pos).map(|v| &**v)
-    }
-
-    fn for_each_additional_name(&self, op: &mut dyn FnMut(&str)) {
-        for name in self.additional_names {
-            op(name);
-        }
     }
 
     fn inline_sources_content(&self, _: &FileName) -> bool {
