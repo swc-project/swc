@@ -1200,6 +1200,20 @@ impl SourceMap {
     ) -> swc_sourcemap::SourceMap {
         build_source_map(self, mappings, orig, &config)
     }
+
+    /// Builds a source map with scope information. See
+    /// [build_source_map_with_scopes].
+    #[allow(clippy::ptr_arg)]
+    #[cfg(feature = "sourcemap")]
+    #[cfg_attr(docsrs, doc(cfg(feature = "sourcemap")))]
+    pub fn build_source_map_with_scopes(
+        &self,
+        mappings: &[(BytePos, LineCol)],
+        config: impl SourceMapGenConfig,
+        scopes: impl FnOnce(&mut ScopePositionResolver<'_>) -> Option<swc_sourcemap::Scopes>,
+    ) -> swc_sourcemap::SourceMap {
+        build_source_map_with_scopes(self, mappings, &config, scopes)
+    }
 }
 
 /// Remove utf-8 BOM if any.
@@ -1310,7 +1324,66 @@ pub fn build_source_map(
     config: &impl SourceMapGenConfig,
 ) -> swc_sourcemap::SourceMap {
     let mut builder = SourceMapBuilder::new(None);
-    if orig.is_none() {
+    add_mappings(&mut builder, files, mappings, orig.is_some(), config);
+
+    let map = builder.into_sourcemap();
+
+    if let Some(mut orig) = orig {
+        orig.adjust_mappings(&map);
+        return orig;
+    }
+
+    map
+}
+
+/// Builds a source map like [build_source_map], and adds the scope
+/// information (the ECMA-426 `scopes` field) that `scopes` returns.
+///
+/// `scopes` is called after all mappings are added. It gets a
+/// [ScopePositionResolver], which converts AST spans to source IDs and
+/// positions in the same way as the mappings: with [Files::map_raw_pos],
+/// [SourceMapGenConfig::file_name_to_source], [SourceMapGenConfig::skip], and
+/// UTF-16 columns. The builder adds the names that the scopes refer to, so
+/// [SourceMapGenConfig::for_each_additional_name] does not need to report
+/// them.
+///
+/// Composition with an input source map is not supported, because
+/// [swc_sourcemap::SourceMap::adjust_mappings] drops the scope information.
+#[cfg(feature = "sourcemap")]
+#[cfg_attr(docsrs, doc(cfg(feature = "sourcemap")))]
+pub fn build_source_map_with_scopes(
+    files: &impl Files,
+    mappings: &[(BytePos, LineCol)],
+    config: &impl SourceMapGenConfig,
+    scopes: impl FnOnce(&mut ScopePositionResolver<'_>) -> Option<swc_sourcemap::Scopes>,
+) -> swc_sourcemap::SourceMap {
+    let mut builder = SourceMapBuilder::new(None);
+    add_mappings(&mut builder, files, mappings, false, config);
+
+    let scopes = scopes(&mut ScopePositionResolver {
+        builder: &mut builder,
+        files,
+        config,
+        cur_file: None,
+    });
+    builder.set_scopes(scopes.filter(|scopes| !scopes.is_empty()));
+
+    builder.into_sourcemap()
+}
+
+/// Adds `mappings` to `builder`.
+///
+/// When `has_orig` is true, the names, the ignore list, and the source
+/// contents are not added, because `adjust_mappings` drops them.
+#[cfg(feature = "sourcemap")]
+fn add_mappings(
+    builder: &mut SourceMapBuilder,
+    files: &impl Files,
+    mappings: &[(BytePos, LineCol)],
+    has_orig: bool,
+    config: &impl SourceMapGenConfig,
+) {
+    if !has_orig {
         config.for_each_additional_name(&mut |name| {
             builder.add_name(unsafe {
                 // Safety: `name` is `&str`, so it's valid UTF-8.
@@ -1364,20 +1437,7 @@ pub fn build_source_map(
                 if config.skip(&f.name) {
                     continue;
                 }
-                src_id = builder.add_source(config.file_name_to_source(&f.name).into());
-                // orig.adjust_mappings below will throw this out if orig is
-                // Some
-                if orig.is_none() && config.ignore_list(&f.name) {
-                    builder.add_to_ignore_list(src_id);
-                }
-
-                // orig.adjust_mappings below will throw this out if orig is
-                // Some
-                let inline_sources_content =
-                    orig.is_none() && config.inline_sources_content(&f.name);
-                if inline_sources_content {
-                    builder.set_source_contents(src_id, Some(f.src.clone()));
-                }
+                src_id = add_source_file(builder, &f, has_orig, config);
 
                 ch_state = ByteToCharPosState::default();
                 line_state = ByteToCharPosState::default();
@@ -1396,36 +1456,13 @@ pub fn build_source_map(
             continue;
         }
 
-        let line = match f.lookup_line(pos) {
-            Some(line) => line as u32,
-            None => continue,
+        let Some((line, col)) = utf16_line_col(f, pos, &mut line_state, &mut ch_state) else {
+            continue;
         };
 
-        let analysis = f.analyze();
-        let linebpos = analysis.lines[line as usize];
-        debug_assert!(
-            pos >= linebpos,
-            "{}: bpos = {:?}; linebpos = {:?};",
-            f.name,
-            pos,
-            linebpos,
-        );
-
-        let linechpos = linebpos.to_u32() - calc_utf16_offset(f, linebpos, &mut line_state);
-        let chpos = pos.to_u32() - calc_utf16_offset(f, pos, &mut ch_state);
-
-        debug_assert!(
-            chpos >= linechpos,
-            "{}: chpos = {:?}; linechpos = {:?};",
-            f.name,
-            chpos,
-            linechpos,
-        );
-
-        let col = chpos - linechpos;
         let name = None;
 
-        let name_idx = if orig.is_none() {
+        let name_idx = if !has_orig {
             name.or_else(|| config.name_for_bytepos(pos)).map(|name| {
                 builder.add_name(unsafe {
                     // Safety: name is `&str`, which is valid UTF-8
@@ -1440,15 +1477,148 @@ pub fn build_source_map(
         builder.add_raw(lc.line, lc.col, line, col, Some(src_id), name_idx, false);
         prev_dst_line = lc.line;
     }
+}
 
-    let map = builder.into_sourcemap();
-
-    if let Some(mut orig) = orig {
-        orig.adjust_mappings(&map);
-        return orig;
+/// Registers `f` as a source of `builder` and returns its source ID.
+///
+/// Registering the same file again returns the same ID.
+#[cfg(feature = "sourcemap")]
+fn add_source_file(
+    builder: &mut SourceMapBuilder,
+    f: &SourceFile,
+    has_orig: bool,
+    config: &(impl SourceMapGenConfig + ?Sized),
+) -> u32 {
+    let src_id = builder.add_source(config.file_name_to_source(&f.name).into());
+    // orig.adjust_mappings will throw this out if orig is Some
+    if !has_orig && config.ignore_list(&f.name) {
+        builder.add_to_ignore_list(src_id);
     }
 
-    map
+    // orig.adjust_mappings will throw this out if orig is Some
+    if !has_orig && config.inline_sources_content(&f.name) {
+        builder.set_source_contents(src_id, Some(f.src.clone()));
+    }
+
+    src_id
+}
+
+/// Returns the zero-based line and the UTF-16 column of `pos` in `f`, as
+/// used by source maps.
+///
+/// `line_state` and `ch_state` cache the previous conversion. Reset them when
+/// the file changes.
+#[cfg(feature = "sourcemap")]
+#[inline]
+fn utf16_line_col(
+    f: &SourceFile,
+    pos: BytePos,
+    line_state: &mut ByteToCharPosState,
+    ch_state: &mut ByteToCharPosState,
+) -> Option<(u32, u32)> {
+    let line = f.lookup_line(pos)? as u32;
+
+    let analysis = f.analyze();
+    let linebpos = analysis.lines[line as usize];
+    debug_assert!(
+        pos >= linebpos,
+        "{}: bpos = {:?}; linebpos = {:?};",
+        f.name,
+        pos,
+        linebpos,
+    );
+
+    let linechpos = linebpos.to_u32() - calc_utf16_offset(f, linebpos, line_state);
+    let chpos = pos.to_u32() - calc_utf16_offset(f, pos, ch_state);
+
+    debug_assert!(
+        chpos >= linechpos,
+        "{}: chpos = {:?}; linechpos = {:?};",
+        f.name,
+        chpos,
+        linechpos,
+    );
+
+    Some((line, chpos - linechpos))
+}
+
+/// Converts AST spans to positions in the sources of a source map that
+/// [build_source_map_with_scopes] builds.
+#[cfg(feature = "sourcemap")]
+#[cfg_attr(docsrs, doc(cfg(feature = "sourcemap")))]
+pub struct ScopePositionResolver<'a> {
+    builder: &'a mut SourceMapBuilder,
+    files: &'a dyn Files,
+    config: &'a dyn SourceMapGenConfig,
+    /// The last resolved file and its source ID.
+    cur_file: Option<(Lrc<SourceFile>, u32)>,
+}
+
+#[cfg(feature = "sourcemap")]
+impl ScopePositionResolver<'_> {
+    /// Returns the number of sources of the source map.
+    ///
+    /// Resolving a span in a file that has no mapping adds a source.
+    pub fn source_count(&self) -> u32 {
+        self.builder.get_source_count()
+    }
+
+    /// Returns the source ID, the start position, and the end position of
+    /// `span` in the original source.
+    ///
+    /// Returns `None` if the span is dummy, if no source file contains it, if
+    /// [SourceMapGenConfig::skip] skips its file, or if its end is outside
+    /// the file of its start.
+    pub fn resolve_span(
+        &mut self,
+        span: Span,
+    ) -> Option<(
+        u32,
+        swc_sourcemap::ScopePosition,
+        swc_sourcemap::ScopePosition,
+    )> {
+        let lo = self.files.map_raw_pos(span.lo);
+        let hi = self.files.map_raw_pos(span.hi);
+        if lo.is_dummy() || hi.is_dummy() || lo.is_reserved_for_comments() || hi < lo {
+            return None;
+        }
+
+        let (f, src_id) = match &self.cur_file {
+            Some((f, src_id)) if self.files.is_in_file(f, span.lo) => (f.clone(), *src_id),
+            _ => {
+                let f = self.files.try_lookup_source_file(span.lo).ok()??;
+                if self.config.skip(&f.name) {
+                    return None;
+                }
+                let src_id = add_source_file(self.builder, &f, false, self.config);
+                self.cur_file = Some((f.clone(), src_id));
+                (f, src_id)
+            }
+        };
+        if hi > f.end_pos {
+            return None;
+        }
+
+        // Spans are not sorted, so do not reuse the conversion state.
+        let (start_line, start_col) = utf16_line_col(
+            &f,
+            lo,
+            &mut ByteToCharPosState::default(),
+            &mut ByteToCharPosState::default(),
+        )?;
+        let (end_line, end_col) = utf16_line_col(
+            &f,
+            hi,
+            &mut ByteToCharPosState::default(),
+            &mut ByteToCharPosState::default(),
+        )?;
+
+        Some((
+            src_id,
+            swc_sourcemap::ScopePosition::new(start_line, start_col),
+            swc_sourcemap::ScopePosition::new(end_line, end_col),
+        ))
+    }
 }
 
 impl SourceMapper for SourceMap {
