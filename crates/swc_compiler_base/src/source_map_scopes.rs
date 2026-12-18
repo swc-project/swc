@@ -116,7 +116,11 @@ pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
 /// Encodes `scopes` as the value of the source map `scopes` field.
 ///
 /// - `cm` is used to resolve the original spans of the scopes, e.g. the
-///   [`swc_common::SourceMap`] used for parsing.
+///   [`swc_common::SourceMap`] used for parsing. The raw AST positions are
+///   passed to [`SourceMapper::lookup_char_pos`], as the diagnostic emitter
+///   does, so a mapper with virtual positions must resolve them there.
+///   [`SourceMapper::map_raw_pos`] is used only to detect synthesized
+///   positions.
 /// - `map` is the source map built for the generated code. Its `sources` and
 ///   `names` are used to resolve indices, so it must contain the names returned
 ///   by [`collect_additional_names`].
@@ -445,16 +449,20 @@ fn span_to_original_position(
         return None;
     }
 
-    // AST positions may be virtual. Resolve them the same way as
-    // `swc_common::source_map::build_source_map` does for mappings.
-    let lo = cm.map_raw_pos(span.lo());
-    let hi = cm.map_raw_pos(span.hi());
-    if lo.is_dummy() || hi.is_dummy() {
+    // AST positions may be virtual. `map_raw_pos` maps them to real positions,
+    // which tells whether a position is synthesized. But a real position can be
+    // local to one file (for example when each module has its own
+    // `SourceMap`), so it does not identify the source file. Like the
+    // diagnostic emitter, pass the raw AST positions to `lookup_char_pos`,
+    // which resolves both the file and the position. This matches
+    // `swc_common::source_map::build_source_map`, which selects the source file
+    // with the raw position.
+    if cm.map_raw_pos(span.lo()).is_dummy() || cm.map_raw_pos(span.hi()).is_dummy() {
         return None;
     }
 
-    let start = cm.lookup_char_pos(lo);
-    let end = cm.lookup_char_pos(hi);
+    let start = cm.lookup_char_pos(span.lo());
+    let end = cm.lookup_char_pos(span.hi());
     if start.line == 0 || end.line == 0 {
         return None;
     }

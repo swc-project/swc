@@ -13,7 +13,7 @@ use swc_compiler_base::{
     source_map_scopes::{collect_additional_names, encode_scopes},
     IdentCollector, PrintArgs, SourceMapsConfig,
 };
-use swc_ecma_ast::{EsVersion, Program};
+use swc_ecma_ast::{EsVersion, Program, SourceMapperExt};
 use swc_ecma_codegen::{
     text_writer::{JsWriter, ScopeRecord},
     Config as CodegenConfig, Emitter,
@@ -22,7 +22,11 @@ use swc_ecma_parser::{lexer::Lexer, EsSyntax, Parser, Syntax};
 use swc_ecma_visit::{VisitMut, VisitMutWith, VisitWith};
 
 fn parse_program(cm: Lrc<SourceMap>, src: &str) -> Program {
-    let fm = cm.new_source_file(FileName::Real("input.js".into()).into(), src.to_owned());
+    parse_named_program(cm, "input.js", src)
+}
+
+fn parse_named_program(cm: Lrc<SourceMap>, name: &str, src: &str) -> Program {
+    let fm = cm.new_source_file(FileName::Real(name.into()).into(), src.to_owned());
     let lexer = Lexer::new(
         Syntax::Es(EsSyntax::default()),
         EsVersion::Es2022,
@@ -126,59 +130,71 @@ fn skips_scopes_when_composing_from_orig() {
     assert!(map.get_scopes().is_none());
 }
 
-/// AST positions in [`custom_mapper_resolves_virtual_positions`] are shifted by
-/// this offset. The custom mapper maps them back with `map_raw_pos`.
+/// Size of the virtual position range of one file in [`VirtualPositions`].
+/// The AST of file `i` stores `(i + 1) * VIRTUAL_OFFSET + local_pos`.
 const VIRTUAL_OFFSET: u32 = 1 << 20;
 
-struct ShiftSpans;
+/// Adds `self.0` to every non-dummy span.
+struct ShiftSpans(u32);
 
 impl VisitMut for ShiftSpans {
     fn visit_mut_span(&mut self, span: &mut Span) {
         if !span.is_dummy() {
-            *span = Span::new(
-                span.lo + BytePos(VIRTUAL_OFFSET),
-                span.hi + BytePos(VIRTUAL_OFFSET),
-            );
+            *span = Span::new(span.lo + BytePos(self.0), span.hi + BytePos(self.0));
         }
     }
 }
 
-/// A [`SourceMapper`] (and [`Files`]) that is not [`SourceMap`]: the AST
-/// stores virtual positions, which `map_raw_pos` maps back to real positions
-/// in `inner`.
+/// A [`SourceMapper`] (and [`Files`]) that is not [`SourceMap`].
+///
+/// Each file has its own [`SourceMap`], so the local positions of different
+/// files overlap. The AST stores virtual positions that also encode the file
+/// (see [`VIRTUAL_OFFSET`]), as bundlers such as Turbopack do with scope
+/// hoisting. `map_raw_pos` returns only the local position, so the file must be
+/// resolved from the raw position.
 struct VirtualPositions {
-    inner: Lrc<SourceMap>,
+    files: Vec<Lrc<SourceMap>>,
 }
 
 impl VirtualPositions {
-    fn unmap(raw_pos: BytePos) -> BytePos {
-        if raw_pos.0 >= VIRTUAL_OFFSET {
-            raw_pos - BytePos(VIRTUAL_OFFSET)
-        } else {
-            raw_pos
-        }
+    /// Returns the source map of the file of `raw_pos` and the local position
+    /// in it, or `None` if `raw_pos` is not a virtual position.
+    fn resolve(&self, raw_pos: BytePos) -> Option<(&SourceMap, BytePos)> {
+        let file_idx = (raw_pos.0 / VIRTUAL_OFFSET).checked_sub(1)?;
+        let cm = self.files.get(file_idx as usize)?;
+        Some((cm, BytePos(raw_pos.0 % VIRTUAL_OFFSET)))
+    }
+
+    fn resolve_span(&self, sp: Span) -> (&SourceMap, Span) {
+        let (cm, lo) = self.resolve(sp.lo).expect("virtual position");
+        let (_, hi) = self.resolve(sp.hi).expect("virtual position");
+        (cm, Span::new(lo, hi))
     }
 }
 
 impl SourceMapper for VirtualPositions {
     fn lookup_char_pos(&self, pos: BytePos) -> Loc {
-        self.inner.lookup_char_pos(pos)
+        let (cm, pos) = self.resolve(pos).expect("virtual position");
+        cm.lookup_char_pos(pos)
     }
 
     fn span_to_lines(&self, sp: Span) -> FileLinesResult {
-        self.inner.span_to_lines(sp)
+        let (cm, sp) = self.resolve_span(sp);
+        cm.span_to_lines(sp)
     }
 
     fn span_to_string(&self, sp: Span) -> String {
-        self.inner.span_to_string(sp)
+        let (cm, sp) = self.resolve_span(sp);
+        cm.span_to_string(sp)
     }
 
     fn span_to_filename(&self, sp: Span) -> Lrc<FileName> {
-        self.inner.span_to_filename(sp)
+        let (cm, sp) = self.resolve_span(sp);
+        cm.span_to_filename(sp)
     }
 
-    fn merge_spans(&self, sp_lhs: Span, sp_rhs: Span) -> Option<Span> {
-        self.inner.merge_spans(sp_lhs, sp_rhs)
+    fn merge_spans(&self, _sp_lhs: Span, _sp_rhs: Span) -> Option<Span> {
+        unimplemented!("not used by the codegen or the scopes encoder")
     }
 
     fn call_span_if_macro(&self, sp: Span) -> Span {
@@ -190,29 +206,41 @@ impl SourceMapper for VirtualPositions {
     }
 
     fn span_to_snippet(&self, sp: Span) -> Result<String, Box<SpanSnippetError>> {
-        self.inner.span_to_snippet(sp)
+        let (cm, sp) = self.resolve_span(sp);
+        cm.span_to_snippet(sp)
     }
 
     fn map_raw_pos(&self, raw_pos: BytePos) -> BytePos {
-        Self::unmap(raw_pos)
+        Files::map_raw_pos(self, raw_pos)
+    }
+}
+
+impl SourceMapperExt for VirtualPositions {
+    fn get_code_map(&self) -> &dyn SourceMapper {
+        self
     }
 }
 
 impl Files for VirtualPositions {
     fn map_raw_pos(&self, raw_pos: BytePos) -> BytePos {
-        Self::unmap(raw_pos)
+        self.resolve(raw_pos).map_or(raw_pos, |(_, pos)| pos)
     }
 
     fn is_in_file(&self, f: &Lrc<SourceFile>, raw_pos: BytePos) -> bool {
-        let pos = Self::unmap(raw_pos);
-        f.start_pos <= pos && pos < f.end_pos
+        matches!(
+            self.try_lookup_source_file(raw_pos),
+            Ok(Some(file)) if Lrc::ptr_eq(&file, f)
+        )
     }
 
     fn try_lookup_source_file(
         &self,
         raw_pos: BytePos,
     ) -> Result<Option<Lrc<SourceFile>>, SourceMapLookupError> {
-        self.inner.try_lookup_source_file(Self::unmap(raw_pos))
+        match self.resolve(raw_pos) {
+            Some((cm, pos)) => cm.try_lookup_source_file(pos),
+            None => Ok(None),
+        }
     }
 }
 
@@ -232,23 +260,30 @@ impl SourceMapGenConfig for ScopesMapConfig {
     }
 }
 
-/// Emits `program` with scope records and encodes the scopes through the
-/// public API only, resolving positions with `mapper`. Returns the encoded
-/// `scopes` and the `names` of the built source map.
+/// The result of [`encode_with_public_api`].
+#[derive(Debug, PartialEq)]
+struct EncodedScopes {
+    scopes: String,
+    names: Vec<String>,
+    sources: Vec<String>,
+}
+
+/// Emits `programs` one after another with scope records, and encodes the
+/// scopes through the public API only, resolving positions with `mapper`.
 fn encode_with_public_api<M>(
-    cm: Lrc<SourceMap>,
-    mapper: &M,
-    program: &Program,
-) -> (String, Vec<String>)
+    writer_cm: Lrc<SourceMap>,
+    mapper: Lrc<M>,
+    programs: &[Program],
+) -> EncodedScopes
 where
-    M: SourceMapper + Files,
+    M: SourceMapper + SourceMapperExt + Files,
 {
     let mut code = vec![];
     let mut mappings = vec![];
     let mut scopes: Vec<ScopeRecord> = vec![];
     {
         let writer = JsWriter::new_with_scopes(
-            cm.clone(),
+            writer_cm,
             "\n",
             &mut code,
             Some(&mut mappings),
@@ -256,27 +291,28 @@ where
         );
         let mut emitter = Emitter {
             cfg: CodegenConfig::default().with_target(EsVersion::Es2022),
-            cm: cm.clone(),
+            cm: mapper.clone(),
             comments: None,
             wr: writer,
         };
-        emitter.emit_program(program).expect("program should emit");
+        for program in programs {
+            emitter.emit_program(program).expect("program should emit");
+        }
     }
     assert!(!scopes.is_empty(), "codegen should record scopes");
 
     let config = ScopesMapConfig {
         additional_names: collect_additional_names(&scopes),
     };
-    let map = build_source_map(mapper, &mappings, None, &config);
-    assert!(
-        map.get_source_count() > 0,
-        "mappings should resolve to a source"
-    );
+    let map = build_source_map(&*mapper, &mappings, None, &config);
 
-    let scopes = encode_scopes(&scopes, mapper, &map, |file_name| file_name.to_string())
+    let encoded = encode_scopes(&scopes, &*mapper, &map, |file_name| file_name.to_string())
         .expect("scopes should encode");
-    let names = map.names().map(|name| name.to_string()).collect();
-    (scopes, names)
+    EncodedScopes {
+        scopes: encoded,
+        names: map.names().map(|name| name.to_string()).collect(),
+        sources: map.sources().map(|source| source.to_string()).collect(),
+    }
 }
 
 /// A decoded original scope (ECMA-426 scopes proposal): kind, name, start,
@@ -393,19 +429,20 @@ fn custom_mapper_resolves_virtual_positions() {
     // Reference: positions stored as-is, resolved with `SourceMap`.
     let cm: Lrc<SourceMap> = Lrc::new(SourceMap::new(FilePathMapping::empty()));
     let program = parse_program(cm.clone(), src);
-    let expected = encode_with_public_api(cm.clone(), &*cm, &program);
+    let expected = encode_with_public_api(cm.clone(), cm.clone(), &[program]);
 
     // Virtual positions in the AST, resolved by a custom mapper.
     let cm: Lrc<SourceMap> = Lrc::new(SourceMap::new(FilePathMapping::empty()));
     let mut program = parse_program(cm.clone(), src);
-    program.visit_mut_with(&mut ShiftSpans);
-    let mapper = VirtualPositions { inner: cm.clone() };
-    let actual = encode_with_public_api(cm.clone(), &mapper, &program);
+    program.visit_mut_with(&mut ShiftSpans(VIRTUAL_OFFSET));
+    let mapper = Lrc::new(VirtualPositions {
+        files: vec![cm.clone()],
+    });
+    let actual = encode_with_public_api(cm, mapper, &[program]);
 
     assert_eq!(actual, expected);
 
-    let (scopes, names) = actual;
-    let decoded = decode_original_scopes(&scopes, &names);
+    let decoded = decode_original_scopes(&actual.scopes, &actual.names);
 
     let foo = decoded
         .iter()
@@ -421,4 +458,47 @@ fn custom_mapper_resolves_virtual_positions() {
     assert!(decoded
         .iter()
         .any(|scope| scope.variables.contains(&"foo".to_string())));
+}
+
+/// Each file has its own `SourceMap`, so the local positions of the two files
+/// overlap. The scopes of each file must be resolved in that file.
+#[test]
+fn custom_mapper_resolves_files_with_overlapping_local_positions() {
+    let srcs = [
+        ("a.js", "function alpha(x) {\n    return x;\n}\n"),
+        (
+            "b.js",
+            "function bravo(y) {\n    let z = y;\n    return z;\n}\n",
+        ),
+    ];
+
+    // Reference: both files in one `SourceMap`, with distinct real positions.
+    let cm: Lrc<SourceMap> = Lrc::new(SourceMap::new(FilePathMapping::empty()));
+    let programs = srcs
+        .iter()
+        .map(|(name, src)| parse_named_program(cm.clone(), name, src))
+        .collect::<Vec<_>>();
+    let expected = encode_with_public_api(cm.clone(), cm, &programs);
+    assert_eq!(expected.sources, ["a.js", "b.js"]);
+
+    // One `SourceMap` per file, with file-local positions that overlap.
+    let files = srcs
+        .iter()
+        .map(|_| Lrc::new(SourceMap::new(FilePathMapping::empty())))
+        .collect::<Vec<_>>();
+    let programs = srcs
+        .iter()
+        .zip(&files)
+        .enumerate()
+        .map(|(idx, ((name, src), cm))| {
+            let mut program = parse_named_program(cm.clone(), name, src);
+            program.visit_mut_with(&mut ShiftSpans((idx as u32 + 1) * VIRTUAL_OFFSET));
+            program
+        })
+        .collect::<Vec<_>>();
+    let writer_cm = files[0].clone();
+    let mapper = Lrc::new(VirtualPositions { files });
+    let actual = encode_with_public_api(writer_cm, mapper, &programs);
+
+    assert_eq!(actual, expected);
 }
