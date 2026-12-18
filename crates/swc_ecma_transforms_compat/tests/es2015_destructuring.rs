@@ -530,6 +530,31 @@ test_exec!(
     "#
 );
 
+test_exec!(
+    syntax(),
+    |_| tr(),
+    issue_12914_for_of_assign_pattern_strict,
+    r#"
+"use strict";
+let a, b;
+const seen = [];
+function f(d) {
+    for ([a, b] of d) {
+        seen.push(a + b);
+    }
+    for ({ a, b } of [{ a: 5, b: 6 }]) {
+        seen.push(a * b);
+    }
+}
+f([[1, 2], [3, 4]]);
+
+expect(seen).toEqual([3, 7, 30]);
+expect(a).toBe(5);
+expect(b).toBe(6);
+expect(typeof globalThis.ref).toBe("undefined");
+"#
+);
+
 // Pipeline directories have their own runner; update this exclusion when adding
 // one.
 #[testing::fixture("tests/destructuring/**/input.js", exclude("/tests/destructuring/(destructuring|destructuring-loose|destructuring-spread-block-scoping-object-rest-spread|destructuring-spread-block-scoping-object-rest-spread-loose|resolver-es2015|resolver-object-rest-spread-spread-parameters-destructuring-block-scoping|resolver-object-rest-spread-spread-parameters-destructuring-block-scoping-object-rest-spread|resolver-spread-parameters-destructuring-block-scoping-object-rest-spread|spread-destructuring-block-scoping-object-rest-spread|spread-destructuring-block-scoping-object-rest-spread-loose)/"))]
