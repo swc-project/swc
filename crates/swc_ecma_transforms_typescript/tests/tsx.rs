@@ -10,9 +10,9 @@ use swc_ecma_transforms_compat::{
     es2022::{class_properties, static_blocks},
 };
 use swc_ecma_transforms_proposal::decorators;
-use swc_ecma_transforms_react::jsx;
+use swc_ecma_transforms_react::{jsx, Runtime};
 use swc_ecma_transforms_testing::{exec_tr, test_fixture, Tester};
-use swc_ecma_transforms_typescript::{typescript, Config};
+use swc_ecma_transforms_typescript::{tsx, typescript, Config, TsxConfig};
 
 /// Settings for the original TypeScript output test pipelines.
 #[derive(Clone, Copy, Default, Deserialize)]
@@ -59,6 +59,49 @@ fn fixture(input: PathBuf) {
         &input.with_file_name("output.js"),
         Default::default(),
     );
+}
+
+/// The compiler builds a new pass per file. Direct callers can reuse one.
+#[testing::fixture("../swc/tests/compile/typescript/tsx/automatic-runtime/input/verbatim/view.tsx")]
+fn reused_tsx_pass_preserves_verbatim_imports(input: PathBuf) {
+    let source = std::fs::read_to_string(input).unwrap();
+    Tester::run(|t| {
+        let unresolved = Mark::new();
+        let top_level = Mark::new();
+        let syntax = Syntax::Typescript(TsSyntax {
+            tsx: true,
+            ..Default::default()
+        });
+        let mut pass = tsx(
+            t.cm.clone(),
+            Config {
+                verbatim_module_syntax: true,
+                ..Default::default()
+            },
+            TsxConfig {
+                runtime: Some(Runtime::Automatic),
+                ..Default::default()
+            },
+            t.comments.clone(),
+            None,
+            unresolved,
+            top_level,
+        );
+
+        for name in ["first.tsx", "second.tsx"] {
+            let mut program = t.apply_transform(
+                resolver(unresolved, top_level, true),
+                name,
+                syntax,
+                Some(true),
+                &source,
+            )?;
+            let import = program.as_module().unwrap().body[0].clone();
+            pass.process(&mut program);
+            assert_eq!(program.as_module().unwrap().body[0], import, "{name}");
+        }
+        Ok(())
+    });
 }
 
 fn pipeline(t: &Tester, options: &Options) -> Box<dyn Pass> {

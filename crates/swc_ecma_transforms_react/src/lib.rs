@@ -67,11 +67,11 @@ pub fn refresh<C: Comments>(
 ///
 /// Preset for all React plugins.
 ///
+/// Pass the JSX directives captured before type stripping, or `None` to
+/// read them from the program's comments during JSX lowering.
 ///
 /// `top_level_mark` should be [Mark] passed to
 /// [swc_ecma_transforms_base::resolver::resolver_with_mark].
-///
-///
 ///
 /// # Note
 ///
@@ -80,6 +80,7 @@ pub fn react<C>(
     cm: Lrc<SourceMap>,
     comments: Option<C>,
     mut options: Options,
+    directives: Option<JsxDirectives>,
     top_level_mark: Mark,
     unresolved_mark: Mark,
 ) -> impl Pass
@@ -108,6 +109,7 @@ where
                         cm.clone(),
                         comments.clone(),
                         options,
+                        directives,
                         top_level_mark,
                         unresolved_mark,
                     ),

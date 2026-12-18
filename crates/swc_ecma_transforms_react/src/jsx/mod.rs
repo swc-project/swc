@@ -193,6 +193,7 @@ fn apply_mark(e: &mut Expr, mark: Mark) {
 ///
 /// Turn JSX into React function calls
 ///
+/// If `directives` is `None`, read JSX directives from the program's comments.
 ///
 /// `top_level_mark` should be [Mark] passed to
 /// [swc_ecma_transforms_base::resolver::resolver_with_mark].
@@ -213,6 +214,7 @@ pub fn hook<C>(
     cm: Lrc<SourceMap>,
     comments: Option<C>,
     options: Options,
+    directives: Option<JsxDirectives>,
     top_level_mark: Mark,
     unresolved_mark: Mark,
 ) -> impl VisitMutHook<()>
@@ -223,6 +225,7 @@ where
         cm: cm.clone(),
         top_level_mark,
         unresolved_mark,
+        directives,
         runtime: options.runtime.unwrap_or_default(),
         import_source: options.import_source.unwrap_or_else(default_import_source),
         import_jsx: None,
@@ -267,7 +270,7 @@ where
     use swc_ecma_visit::visit_mut_pass;
 
     visit_mut_pass(VisitMutWithHook {
-        hook: hook(cm, comments, options, top_level_mark, unresolved_mark),
+        hook: hook(cm, comments, options, None, top_level_mark, unresolved_mark),
         context: (),
     })
 }
@@ -281,6 +284,7 @@ where
     top_level_mark: Mark,
     unresolved_mark: Mark,
 
+    directives: Option<JsxDirectives>,
     runtime: Runtime,
     /// For automatic runtime.
     import_source: Atom,
@@ -302,7 +306,7 @@ where
     self_ctx: JsxSelfCtx,
 }
 
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Merge)]
 pub struct JsxDirectives {
     pub runtime: Option<Runtime>,
 
@@ -317,6 +321,43 @@ pub struct JsxDirectives {
 }
 
 impl JsxDirectives {
+    /// Resolve file directives before type stripping can erase their host item.
+    pub fn from_module(
+        cm: &SourceMap,
+        comments: &impl Comments,
+        module: &Module,
+        top_level_mark: Mark,
+    ) -> Self {
+        Self::from_program(cm, comments, module.span, &module.body, top_level_mark)
+    }
+
+    fn from_program(
+        cm: &SourceMap,
+        comments: &impl Comments,
+        span: Span,
+        body: &[impl Spanned],
+        top_level_mark: Mark,
+    ) -> Self {
+        let parse = |span: Span| {
+            comments.with_leading(span.lo, |comments| {
+                Self::from_comments(cm, span, comments, top_level_mark)
+            })
+        };
+
+        // The program and its first item usually share leading comments.
+        // When they differ (e.g. a shebang), item directives take precedence.
+        let leading = (body.first().map(Spanned::span_lo) != Some(span.lo)).then(|| parse(span));
+        let mut directives = body
+            .iter()
+            .map(|item| parse(item.span()))
+            .find(|d| *d != Self::default())
+            .unwrap_or_default();
+        if let Some(leading) = leading {
+            directives.merge(leading);
+        }
+        directives
+    }
+
     pub fn from_comments(
         cm: &SourceMap,
         _: Span,
@@ -1140,28 +1181,21 @@ impl<C> Jsx<C>
 where
     C: Comments,
 {
-    /// If we found required jsx directives, we returns true.
-    fn parse_directives(&mut self, span: Span) -> bool {
-        let mut found = false;
-
-        let directives = self.comments.with_leading(span.lo, |comments| {
-            JsxDirectives::from_comments(&self.cm, span, comments, self.top_level_mark)
-        });
-
+    fn parse_directives(&mut self, span: Span, body: &[impl Spanned]) {
         let JsxDirectives {
             runtime,
             import_source,
             pragma,
             pragma_frag,
-        } = directives;
+        } = self.directives.take().unwrap_or_else(|| {
+            JsxDirectives::from_program(&self.cm, &self.comments, span, body, self.top_level_mark)
+        });
 
         if let Some(runtime) = runtime {
-            found = true;
             self.runtime = runtime;
         }
 
         if let Some(import_source) = import_source {
-            found = true;
             self.import_source = import_source;
         }
 
@@ -1179,7 +1213,6 @@ where
                 }
             }
 
-            found = true;
             self.pragma = pragma;
         }
 
@@ -1197,11 +1230,8 @@ where
                 }
             }
 
-            found = true;
             self.pragma_frag = pragma_frag;
         }
-
-        found
     }
 }
 
@@ -1329,14 +1359,7 @@ where
     }
 
     fn enter_module(&mut self, module: &mut Module, _ctx: &mut ()) {
-        self.parse_directives(module.span);
-
-        for item in &module.body {
-            let span = item.span();
-            if self.parse_directives(span) {
-                break;
-            }
-        }
+        self.parse_directives(module.span, &module.body);
     }
 
     fn exit_module(&mut self, module: &mut Module, _ctx: &mut ()) {
@@ -1376,14 +1399,7 @@ where
     }
 
     fn enter_script(&mut self, script: &mut Script, _ctx: &mut ()) {
-        self.parse_directives(script.span);
-
-        for item in &script.body {
-            let span = item.span();
-            if self.parse_directives(span) {
-                break;
-            }
-        }
+        self.parse_directives(script.span, &script.body);
     }
 
     fn exit_script(&mut self, script: &mut Script, _ctx: &mut ()) {

@@ -48,6 +48,7 @@ fn test_script(src: &str, output: &Path, options: Options) {
                 tester.cm.clone(),
                 Some(&tester.comments),
                 options,
+                None,
                 top_level_mark,
                 unresolved_mark,
             ),
