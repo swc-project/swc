@@ -1,5 +1,21 @@
+//! Encoding of the ECMA-426 source map `scopes` proposal
+//! (<https://github.com/tc39/ecma426/blob/main/proposals/scopes.md>).
+//!
+//! The scope records are collected by the code generator (see
+//! [`swc_ecma_codegen::text_writer::JsWriter::new_with_scopes`]). Typical
+//! usage:
+//!
+//! 1. Emit the program with a
+//!    [`JsWriter`](swc_ecma_codegen::text_writer::JsWriter) created via
+//!    `new_with_scopes`.
+//! 2. Register [`collect_additional_names`] in the `names` of the source map
+//!    (e.g. via [`swc_common::source_map::SourceMapGenConfig::for_each_additional_name`])
+//!    while building it.
+//! 3. Call [`encode_scopes`] and store the result with
+//!    [`swc_sourcemap::SourceMap::set_scopes`].
+
 use rustc_hash::{FxHashMap, FxHashSet};
-use swc_common::{FileName, SourceMap as CommonSourceMap, Span};
+use swc_common::{BytePos, FileName, SourceMapper, Span};
 use swc_ecma_codegen::text_writer::ScopeRecord;
 
 #[derive(Debug, Clone, Copy)]
@@ -51,6 +67,16 @@ struct GeneratedState {
     prev_definition: i64,
 }
 
+/// Returns the strings that [`encode_scopes`] can reference from the `names`
+/// of the source map, in a stable order and without duplicates.
+///
+/// This includes scope kinds, scope names, variable names and binding
+/// expressions. It also includes the `"module"` kind used for the synthetic
+/// root when one source has several root scopes.
+///
+/// These have to be added to the source map's `names` before calling
+/// [`encode_scopes`]. Otherwise, [`encode_scopes`] returns `None` when it needs
+/// a missing name.
 pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
     let mut names = vec![];
     let mut seen = FxHashSet::default();
@@ -80,12 +106,36 @@ pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
         }
     }
 
+    if !names.is_empty() && seen.insert("module".to_string()) {
+        names.push("module".to_string());
+    }
+
     names
 }
 
+/// Encodes `scopes` as the value of the source map `scopes` field.
+///
+/// - `cm` is used to resolve the original spans of the scopes, e.g. the
+///   [`swc_common::SourceMap`] used for parsing. The raw AST positions are
+///   passed to [`SourceMapper::lookup_char_pos`], as the diagnostic emitter
+///   does, so a mapper with virtual positions must resolve them there.
+///   [`SourceMapper::map_raw_pos`] is used only to detect positions without an
+///   original location (dummy, reserved for comments, or
+///   [`BytePos::SYNTHESIZED`]). Scopes at such positions get no original scope.
+/// - `map` is the source map built for the generated code. Its `sources` and
+///   `names` are used to resolve indices, so it must contain the names returned
+///   by [`collect_additional_names`].
+/// - `source_name_for_file` must return exactly the string that
+///   [`swc_sourcemap::SourceMap::get_source`] returns for the corresponding
+///   source. If `map` already has a `sourceRoot`, this is the
+///   `sourceRoot`-aware value. Set `sourceRoot` after calling this function to
+///   use the original source names, as [`crate::print`] does.
+///
+/// Returns `None` if there is nothing to encode, or if a referenced scope kind,
+/// scope name, variable name or binding expression is missing from `map`.
 pub fn encode_scopes(
     scopes: &[ScopeRecord],
-    cm: &CommonSourceMap,
+    cm: &dyn SourceMapper,
     map: &swc_sourcemap::SourceMap,
     mut source_name_for_file: impl FnMut(&FileName) -> String,
 ) -> Option<String> {
@@ -391,12 +441,36 @@ fn build_generated_range_tree(
     generated_idx
 }
 
+/// Returns `true` if the real position `pos` (the result of `map_raw_pos`)
+/// has no location in an original source.
+///
+/// These are the positions that
+/// `swc_common::source_map::build_source_map` does not resolve: dummy
+/// positions, positions reserved for comments (for example
+/// [`Span::dummy_with_cmt`] and `PLACEHOLDER_SP`), and
+/// [`BytePos::SYNTHESIZED`].
+fn is_synthesized(pos: BytePos) -> bool {
+    pos.is_dummy() || pos.is_reserved_for_comments() || pos == BytePos::SYNTHESIZED
+}
+
 fn span_to_original_position(
-    cm: &CommonSourceMap,
+    cm: &dyn SourceMapper,
     span: Span,
     source_name_for_file: &mut impl FnMut(&FileName) -> String,
 ) -> Option<(String, Pos, Pos)> {
     if span.lo().is_dummy() || span.hi().is_dummy() {
+        return None;
+    }
+
+    // AST positions may be virtual. `map_raw_pos` maps them to real positions,
+    // which tells whether a position is synthesized. But a real position can be
+    // local to one file (for example when each module has its own
+    // `SourceMap`), so it does not identify the source file. Like the
+    // diagnostic emitter, pass the raw AST positions to `lookup_char_pos`,
+    // which resolves both the file and the position. This matches
+    // `swc_common::source_map::build_source_map`, which selects the source file
+    // with the raw position.
+    if is_synthesized(cm.map_raw_pos(span.lo())) || is_synthesized(cm.map_raw_pos(span.hi())) {
         return None;
     }
 
@@ -443,14 +517,14 @@ fn encode_original_scope(
 ) -> Option<()> {
     let node = &nodes[node_idx];
 
-    let name_idx = node
-        .name
-        .as_ref()
-        .and_then(|name| name_to_idx.get(name).copied());
-    let kind_idx = node
-        .kind
-        .as_ref()
-        .and_then(|kind| name_to_idx.get(kind).copied());
+    let name_idx = match &node.name {
+        Some(name) => Some(*name_to_idx.get(name)?),
+        None => None,
+    };
+    let kind_idx = match &node.kind {
+        Some(kind) => Some(*name_to_idx.get(kind)?),
+        None => None,
+    };
 
     let line_delta = node.start.line.saturating_sub(pos_state.prev_line);
     let column = if line_delta == 0 {
@@ -930,7 +1004,95 @@ mod tests {
                 "b".to_string(),
                 "expr".to_string(),
                 "a".to_string(),
+                "module".to_string(),
             ]
         );
+    }
+
+    fn map_with_names(names: &[&str]) -> swc_sourcemap::SourceMap {
+        let json = serde_json::json!({
+            "version": 3,
+            "sources": ["input.js"],
+            "names": names,
+            "mappings": "AAAA"
+        });
+        swc_sourcemap::SourceMap::from_slice(json.to_string().as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn fails_if_scope_name_is_missing() {
+        let cm = SourceMap::new(FilePathMapping::empty());
+        let fm = cm.new_source_file(FileName::Real("input.js".into()).into(), "function f(){}");
+        let scope = make_scope(
+            None,
+            ScopeKind::Function,
+            Some("f"),
+            Span::new(fm.start_pos, fm.end_pos),
+            0,
+            14,
+            &[],
+        );
+
+        let map = map_with_names(&["function"]);
+        assert!(encode_scopes(&[scope], &cm, &map, |file_name| file_name.to_string()).is_none());
+    }
+
+    #[test]
+    fn fails_if_scope_kind_is_missing() {
+        let cm = SourceMap::new(FilePathMapping::empty());
+        let fm = cm.new_source_file(FileName::Real("input.js".into()).into(), "function f(){}");
+        let scope = make_scope(
+            None,
+            ScopeKind::Function,
+            Some("f"),
+            Span::new(fm.start_pos, fm.end_pos),
+            0,
+            14,
+            &[],
+        );
+
+        let map = map_with_names(&["f"]);
+        assert!(encode_scopes(&[scope], &cm, &map, |file_name| file_name.to_string()).is_none());
+    }
+
+    #[test]
+    fn collected_names_cover_synthetic_module_root() {
+        let cm = SourceMap::new(FilePathMapping::empty());
+        let fm = cm.new_source_file(
+            FileName::Real("input.js".into()).into(),
+            "function a(){}function b(){}",
+        );
+        // Two root scopes for one source make the encoder add a synthetic
+        // `"module"` root.
+        let scopes = vec![
+            make_scope(
+                None,
+                ScopeKind::Function,
+                Some("a"),
+                Span::new(fm.start_pos, fm.start_pos + BytePos(14)),
+                0,
+                14,
+                &[],
+            ),
+            make_scope(
+                None,
+                ScopeKind::Function,
+                Some("b"),
+                Span::new(fm.start_pos + BytePos(14), fm.end_pos),
+                14,
+                28,
+                &[],
+            ),
+        ];
+
+        let names = collect_additional_names(&scopes);
+        assert_eq!(names, vec!["function", "a", "b", "module"]);
+
+        let names = names.iter().map(String::as_str).collect::<Vec<_>>();
+        let map = map_with_names(&names);
+        assert!(encode_scopes(&scopes, &cm, &map, |file_name| file_name.to_string()).is_some());
+
+        let map = map_with_names(&["function", "a", "b"]);
+        assert!(encode_scopes(&scopes, &cm, &map, |file_name| file_name.to_string()).is_none());
     }
 }
