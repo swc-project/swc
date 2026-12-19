@@ -5236,7 +5236,7 @@ dependencies = [
 
 [[package]]
 name = "swc_compiler_base"
-version = "68.0.1"
+version = "68.1.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -5290,7 +5290,7 @@ dependencies = [
 
 [[package]]
 name = "swc_core"
-version = "87.0.1"
+version = "87.0.2"
 dependencies = [
  "anyhow",
  "binding_macros",

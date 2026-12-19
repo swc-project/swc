@@ -45,7 +45,7 @@ serde_json = { workspace = true, features = [
 tracing = { workspace = true, default-features = false }
 walkdir = { workspace = true, default-features = false }
 
-swc_core = { version = "87.0.1", features = [
+swc_core = { version = "87.0.2", features = [
   "common_concurrent",
   "base_concurrent",
   "base_flow",
