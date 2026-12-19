@@ -223,6 +223,17 @@ impl Optimizer<'_> {
                 MemberProp::Ident(i) => i.sym.borrow(),
                 MemberProp::Computed(e) => match &*e.expr {
                     Expr::Lit(Lit::Str(s)) => &s.value,
+                    // `reduce_escaped_newline_for_str_lit` can convert a
+                    // string key such as `'\n'` into a template literal
+                    // while the same pass visits the computed key. The
+                    // variable declaration can already be dropped at that
+                    // point, so this access must still be replaced.
+                    Expr::Tpl(Tpl { exprs, quasis, .. }) if exprs.is_empty() => {
+                        match quasis.first().and_then(|q| q.cooked.as_ref()) {
+                            Some(cooked) => cooked,
+                            None => return,
+                        }
+                    }
                     _ => return,
                 },
                 _ => return,
