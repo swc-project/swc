@@ -23,7 +23,7 @@ use swc_atoms::Atom;
 use swc_common::plugin::metadata::TransformPluginMetadataContext;
 use swc_common::{
     comments::{Comments, SingleThreadedComments},
-    errors::Handler,
+    errors::{Handler, HANDLER},
     FileName, Mark, SourceMap,
 };
 #[cfg(feature = "react-compiler")]
@@ -60,8 +60,7 @@ use swc_ecma_transforms::{
         decorators, explicit_resource_management::explicit_resource_management,
         export_default_from, import_attributes,
     },
-    react::{self, default_pragma, default_pragma_frag},
-    resolver,
+    react, resolver,
     typescript::{self, TsImportExportAssignConfig},
     Assumptions,
 };
@@ -912,6 +911,15 @@ impl Options {
             plugin_transforms.unwrap()
         } else {
             let jsx_enabled = syntax.jsx() && !jsx_preserve;
+            let tsx_enabled = syntax.typescript() && jsx_enabled;
+
+            // Read directives before TypeScript can erase the import carrying
+            // them. The transform's diagnostic handler is not installed yet.
+            let jsx_directives = program.as_module().filter(|_| tsx_enabled).map(|module| {
+                HANDLER.set(handler, || {
+                    react::JsxDirectives::from_module(cm, &comments, module, top_level_mark)
+                })
+            });
 
             let decorator_pass: Box<dyn Pass> =
                 match transform.decorator_version.unwrap_or_default() {
@@ -976,38 +984,24 @@ impl Options {
                         ..Default::default()
                     };
 
-                    (
-                        Optional::new(
-                            typescript::typescript(ts_config, unresolved_mark, top_level_mark),
-                            syntax.typescript() && !jsx_enabled,
-                        ),
-                        Optional::new(
-                            typescript::tsx::<Option<&dyn Comments>>(
-                                cm.clone(),
-                                ts_config,
-                                typescript::TsxConfig {
-                                    pragma: Some(
-                                        transform
-                                            .react
-                                            .pragma
-                                            .clone()
-                                            .unwrap_or_else(default_pragma),
-                                    ),
-                                    pragma_frag: Some(
-                                        transform
-                                            .react
-                                            .pragma_frag
-                                            .clone()
-                                            .unwrap_or_else(default_pragma_frag),
-                                    ),
-                                },
-                                comments.map(|v| v as _),
-                                unresolved_mark,
-                                top_level_mark,
-                            ),
-                            syntax.typescript() && jsx_enabled,
-                        ),
-                    )
+                    let pass = if tsx_enabled {
+                        Either::Left(typescript::tsx(
+                            cm.clone(),
+                            ts_config,
+                            typescript::TsxConfig::from(&transform.react),
+                            comments,
+                            jsx_directives.clone(),
+                            unresolved_mark,
+                            top_level_mark,
+                        ))
+                    } else {
+                        Either::Right(typescript::typescript(
+                            ts_config,
+                            unresolved_mark,
+                            top_level_mark,
+                        ))
+                    };
+                    Optional::new(pass, syntax.typescript())
                 }),
                 // `using` declarations are lowered after TypeScript lowers its runtime
                 // declarations (`enum`, `namespace`, `declare`), so that the transform
@@ -1029,6 +1023,7 @@ impl Options {
                             cm.clone(),
                             comments.map(|v| v as _),
                             transform.react,
+                            jsx_directives,
                             top_level_mark,
                             unresolved_mark,
                         ),

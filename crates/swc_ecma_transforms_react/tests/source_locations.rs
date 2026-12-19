@@ -51,6 +51,7 @@ fn fixture(input: PathBuf) {
                     t.cm.clone(),
                     Some(t.comments.clone()),
                     options.clone(),
+                    None,
                     top_level,
                     unresolved,
                 ),

@@ -92,11 +92,9 @@ fn fixture(input: PathBuf) {
                         tsx(
                             t.cm.clone(),
                             options,
-                            TsxConfig {
-                                pragma: transform.react.pragma.clone(),
-                                pragma_frag: transform.react.pragma_frag.clone(),
-                            },
+                            TsxConfig::from(&transform.react),
                             t.comments.clone(),
+                            None,
                             unresolved,
                             top_level,
                         ),
@@ -107,6 +105,7 @@ fn fixture(input: PathBuf) {
                             t.cm.clone(),
                             Some(t.comments.clone()),
                             transform.react.clone(),
+                            None,
                             top_level,
                             unresolved,
                         ),

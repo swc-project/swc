@@ -4,9 +4,10 @@ use swc::{config::Options, Compiler, HandlerOpts};
 use swc_common::{
     errors::{ColorConfig, Handler, HANDLER},
     sync::Lrc,
-    SourceMap, GLOBALS,
+    FileName, SourceMap, GLOBALS,
 };
 use swc_config::merge::Merge;
+use swc_ecma_parser::{Syntax, TsSyntax};
 use swc_error_reporters::{handler::ThreadSafetyDiagnostics, ErrorEmitter};
 use testing::NormalizedOutput;
 use walkdir::WalkDir;
@@ -15,6 +16,28 @@ fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
     let mut path = path.as_os_str().to_os_string();
     path.push(suffix);
     PathBuf::from(path)
+}
+
+/// The fixture runner installs HANDLER, but compiler callers need only pass
+/// their handler to process_js_file.
+#[test]
+fn tsx_directive_errors_use_the_compiler_handler() {
+    GLOBALS.set(&Default::default(), || {
+        let compiler = Compiler::new(Default::default());
+        let handler = Handler::with_emitter_writer(Box::new(std::io::sink()), None);
+        let file = compiler.cm.new_source_file(
+            FileName::Anon.into(),
+            "/** @jsxRuntime typo */ export const view = <div />;",
+        );
+        let mut options = Options::default();
+        options.config.jsc.syntax = Some(Syntax::Typescript(TsSyntax {
+            tsx: true,
+            ..Default::default()
+        }));
+
+        compiler.process_js_file(file, &handler, &options).unwrap();
+        assert_eq!(handler.err_count(), 1);
+    });
 }
 
 /// Compiles each input with its inherited `.swcrc` and snapshots every result.

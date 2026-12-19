@@ -1,5 +1,6 @@
 use bytes_str::BytesStr;
 use serde::{Deserialize, Serialize};
+use swc_ecma_transforms_react::{Options as ReactOptions, Runtime};
 
 #[derive(Debug, Default, Serialize, Deserialize, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
@@ -47,13 +48,27 @@ pub struct Config {
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct TsxConfig {
-    /// Note: this pass handle jsx directives in comments
+    /// The configured JSX runtime. File directives take precedence.
+    #[serde(default)]
+    pub runtime: Option<Runtime>,
+
+    /// Element factory for the classic runtime.
     #[serde(default)]
     pub pragma: Option<BytesStr>,
 
-    /// Note: this pass handle jsx directives in comments
+    /// Fragment factory for the classic runtime.
     #[serde(default)]
     pub pragma_frag: Option<BytesStr>,
+}
+
+impl From<&ReactOptions> for TsxConfig {
+    fn from(options: &ReactOptions) -> Self {
+        Self {
+            runtime: options.runtime,
+            pragma: options.pragma.clone(),
+            pragma_frag: options.pragma_frag.clone(),
+        }
+    }
 }
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
