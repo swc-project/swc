@@ -6,7 +6,8 @@ use swc_common::{
         build_source_map, FileLinesResult, Files, SourceMapGenConfig, SourceMapLookupError,
     },
     sync::Lrc,
-    BytePos, FileName, FilePathMapping, Loc, SourceFile, SourceMap, Span, SpanSnippetError,
+    BytePos, FileName, FilePathMapping, Globals, Loc, SourceFile, SourceMap, Span,
+    SpanSnippetError, DUMMY_SP, GLOBALS,
 };
 use swc_compiler_base::{
     print,
@@ -238,6 +239,7 @@ impl Files for VirtualPositions {
         raw_pos: BytePos,
     ) -> Result<Option<Lrc<SourceFile>>, SourceMapLookupError> {
         match self.resolve(raw_pos) {
+            Some((_, pos)) if pos.is_dummy() => Ok(None),
             Some((cm, pos)) => cm.try_lookup_source_file(pos),
             None => Ok(None),
         }
@@ -501,4 +503,62 @@ fn custom_mapper_resolves_files_with_overlapping_local_positions() {
     let actual = encode_with_public_api(writer_cm, mapper, &programs);
 
     assert_eq!(actual, expected);
+}
+
+/// Replaces the span of the module, which is the span of its root scope.
+fn with_module_span(mut program: Program, span: Span) -> Program {
+    if let Program::Module(module) = &mut program {
+        module.span = span;
+    }
+    program
+}
+
+/// A scope whose span has no original location (a dummy position, a position
+/// reserved for comments, or `BytePos::SYNTHESIZED`) gets no original scope.
+/// It must not be looked up, which would panic in a custom mapper or produce a
+/// position outside the source.
+#[test]
+fn skips_original_scope_at_synthesized_positions() {
+    let src = "function foo(a) {\n    return a;\n}\n";
+    let synthesized_spans = [
+        GLOBALS.set(&Globals::new(), Span::dummy_with_cmt),
+        Span::new(BytePos::PLACEHOLDER, BytePos::PLACEHOLDER),
+        Span::new(BytePos::SYNTHESIZED, BytePos::SYNTHESIZED),
+    ];
+
+    // Plain `SourceMap`.
+    let encode = |module_span: Span| {
+        let cm: Lrc<SourceMap> = Lrc::new(SourceMap::new(FilePathMapping::empty()));
+        let program = with_module_span(parse_program(cm.clone(), src), module_span);
+        encode_with_public_api(cm.clone(), cm, &[program])
+    };
+    let expected = encode(DUMMY_SP);
+    for span in synthesized_spans {
+        assert_eq!(encode(span), expected, "module span {span:?}");
+    }
+
+    // Custom mapper. A virtual position can also map to a dummy position.
+    let encode = |module_span: Span| {
+        let cm: Lrc<SourceMap> = Lrc::new(SourceMap::new(FilePathMapping::empty()));
+        let mut program = parse_program(cm.clone(), src);
+        program.visit_mut_with(&mut ShiftSpans(VIRTUAL_OFFSET));
+        let program = with_module_span(program, module_span);
+        let mapper = Lrc::new(VirtualPositions {
+            files: vec![cm.clone()],
+        });
+        encode_with_public_api(cm, mapper, &[program])
+    };
+    let expected = encode(DUMMY_SP);
+    let virtual_dummy = Span::new(BytePos(VIRTUAL_OFFSET), BytePos(VIRTUAL_OFFSET));
+    for span in synthesized_spans.into_iter().chain([virtual_dummy]) {
+        assert_eq!(encode(span), expected, "module span {span:?}");
+    }
+
+    let decoded = decode_original_scopes(&expected.scopes, &expected.names);
+    let foo = decoded
+        .iter()
+        .find(|scope| scope.name.as_deref() == Some("foo"))
+        .expect("original scope of `foo`");
+    assert_eq!(foo.start, (0, 0));
+    assert_eq!(foo.end, (2, 1));
 }

@@ -15,7 +15,7 @@
 //!    [`swc_sourcemap::SourceMap::set_scopes`].
 
 use rustc_hash::{FxHashMap, FxHashSet};
-use swc_common::{FileName, SourceMapper, Span};
+use swc_common::{BytePos, FileName, SourceMapper, Span};
 use swc_ecma_codegen::text_writer::ScopeRecord;
 
 #[derive(Debug, Clone, Copy)]
@@ -119,8 +119,9 @@ pub fn collect_additional_names(scopes: &[ScopeRecord]) -> Vec<String> {
 ///   [`swc_common::SourceMap`] used for parsing. The raw AST positions are
 ///   passed to [`SourceMapper::lookup_char_pos`], as the diagnostic emitter
 ///   does, so a mapper with virtual positions must resolve them there.
-///   [`SourceMapper::map_raw_pos`] is used only to detect synthesized
-///   positions.
+///   [`SourceMapper::map_raw_pos`] is used only to detect positions without an
+///   original location (dummy, reserved for comments, or
+///   [`BytePos::SYNTHESIZED`]). Scopes at such positions get no original scope.
 /// - `map` is the source map built for the generated code. Its `sources` and
 ///   `names` are used to resolve indices, so it must contain the names returned
 ///   by [`collect_additional_names`].
@@ -440,6 +441,18 @@ fn build_generated_range_tree(
     generated_idx
 }
 
+/// Returns `true` if the real position `pos` (the result of `map_raw_pos`)
+/// has no location in an original source.
+///
+/// These are the positions that
+/// `swc_common::source_map::build_source_map` does not resolve: dummy
+/// positions, positions reserved for comments (for example
+/// [`Span::dummy_with_cmt`] and `PLACEHOLDER_SP`), and
+/// [`BytePos::SYNTHESIZED`].
+fn is_synthesized(pos: BytePos) -> bool {
+    pos.is_dummy() || pos.is_reserved_for_comments() || pos == BytePos::SYNTHESIZED
+}
+
 fn span_to_original_position(
     cm: &dyn SourceMapper,
     span: Span,
@@ -457,7 +470,7 @@ fn span_to_original_position(
     // which resolves both the file and the position. This matches
     // `swc_common::source_map::build_source_map`, which selects the source file
     // with the raw position.
-    if cm.map_raw_pos(span.lo()).is_dummy() || cm.map_raw_pos(span.hi()).is_dummy() {
+    if is_synthesized(cm.map_raw_pos(span.lo())) || is_synthesized(cm.map_raw_pos(span.hi())) {
         return None;
     }
 
