@@ -542,11 +542,17 @@ pub enum VarDeclOrExpr {
     #[tag("VariableDeclaration")]
     VarDecl(Box<VarDecl>),
 
+    /// `using` or `await using` declaration in the head of a `for`
+    /// statement, e.g. `for (using x = a; cond; update) {}`.
+    #[tag("UsingDeclaration")]
+    UsingDecl(Box<UsingDecl>),
+
     #[tag("*")]
     Expr(Box<Expr>),
 }
 
 bridge_from!(VarDeclOrExpr, Box<VarDecl>, VarDecl);
+bridge_from!(VarDeclOrExpr, Box<UsingDecl>, UsingDecl);
 bridge_from!(VarDeclOrExpr, Box<Expr>, Expr);
 
 impl Take for VarDeclOrExpr {
