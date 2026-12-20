@@ -1,6 +1,6 @@
 {
     "name": "@swc/react-compiler",
-    "version": "1.16.31",
+    "version": "1.16.32-nightly-20261220.1",
     "description": "SWC support for React Compiler",
     "homepage": "https://swc.rs",
     "main": "./index.js",

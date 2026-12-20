@@ -6,7 +6,7 @@ license     = { workspace = true }
 name        = "binding_minifier_wasm"
 publish     = false
 repository  = { workspace = true }
-version     = "1.16.31"
+version     = "1.16.32-nightly-20261220.1"
 
 [lib]
 bench      = false

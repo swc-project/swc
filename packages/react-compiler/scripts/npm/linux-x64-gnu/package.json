@@ -1,6 +1,6 @@
 {
     "name": "@swc/react-compiler-linux-x64-gnu",
-    "version": "1.16.31",
+    "version": "1.16.32-nightly-20261220.1",
     "os": [
         "linux"
     ],
