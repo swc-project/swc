@@ -13,12 +13,33 @@ bench = false
 
 [dependencies]
 
+# We use mimalloc v2 (the `v2` feature) instead of v3 on all targets.
+#
+# The `libmimalloc-sys` crate bundles mimalloc v3.3.2, which has two problems
+# for a Node.js native addon:
+#
+# - On Apple targets, mimalloc v3 before 3.5 stores its thread-local heap
+#   pointer in fixed OS TLS slots (108 and 109). Every native addon that
+#   statically links such a mimalloc uses the same slots. Thus two addons in
+#   one process (for example two `@swc/core` versions) use the heap of the
+#   other instance and crash.
+#   See https://github.com/swc-project/swc/issues/12591
+# - When the thread that initialized mimalloc v3 exits, the main heap stays
+#   bound to the thread id of that thread. When a new thread gets the same
+#   thread id, mimalloc uses the freed main heap and crashes. A Node.js worker
+#   thread that loads the addon after an earlier worker thread exited triggers
+#   this. See https://github.com/swc-project/swc/issues/12623
+#
+# mimalloc v2 does not use fixed TLS slots (because we do not enable the
+# `override` feature) and keeps the main heap valid after the initializing
+# thread exits. The `v2` feature exists since `mimalloc` 0.1.49.
 [target.'cfg(all(not(target_os = "linux"), not(target_family = "wasm")))'.dependencies]
-mimalloc = { version = "0.1.43", features = [], default-features = false }
+mimalloc = { version = "0.1.52", features = ["v2"], default-features = false }
 
 [target.'cfg(all(target_os = "linux", target_env = "gnu", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
-mimalloc = { version = "0.1.43", features = [
+mimalloc = { version = "0.1.52", features = [
   "local_dynamic_tls",
+  "v2",
 ], default-features = false }
 
 [target.'cfg(all(target_os = "linux", target_env = "gnu", target_arch = "arm"))'.dependencies]
