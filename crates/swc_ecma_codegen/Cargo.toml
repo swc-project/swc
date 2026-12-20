@@ -53,7 +53,7 @@ swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-fea
   "typescript",
 ] }
 swc_ecma_testing = { version = "29.0.1", path = "../swc_ecma_testing", default-features = false }
-swc_malloc = { version = "2.0.0", path = "../swc_malloc", default-features = false }
+swc_malloc = { version = "2.0.1", path = "../swc_malloc", default-features = false }
 swc_sourcemap = { workspace = true, default-features = false }
 testing = { version = "29.0.0", path = "../testing", default-features = false }
 

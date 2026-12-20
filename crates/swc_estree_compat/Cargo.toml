@@ -43,10 +43,10 @@ swc_node_comments = { version = "29.0.0", path = "../swc_node_comments/", defaul
 codspeed-criterion-compat = { workspace = true }
 pretty_assertions         = { workspace = true, default-features = false }
 
-swc                 = { version = "84.0.0", path = "../swc", default-features = false }
+swc                 = { version = "85.0.0", path = "../swc", default-features = false }
 swc_ecma_ast        = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_parser     = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false }
-swc_ecma_transforms = { version = "66.0.3", path = "../swc_ecma_transforms/", default-features = false }
+swc_ecma_transforms = { version = "67.0.0", path = "../swc_ecma_transforms/", default-features = false }
 testing             = { version = "29.0.0", path = "../testing", default-features = false }
 walkdir             = { workspace = true, default-features = false }
 

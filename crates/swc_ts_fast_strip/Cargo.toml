@@ -7,7 +7,7 @@ include       = ["Cargo.toml", "src/**/*.rs"]
 license       = { workspace = true }
 name          = "swc_ts_fast_strip"
 repository    = { workspace = true }
-version       = "61.0.0"
+version       = "62.0.0"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(swc_ast_unknown)'] }
@@ -30,10 +30,10 @@ swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-fea
   "unstable",
 ] }
 swc_ecma_transforms_base = { version = "52.0.5", path = "../swc_ecma_transforms_base", default-features = false }
-swc_ecma_transforms_react = { version = "58.0.1", path = "../swc_ecma_transforms_react", features = [
+swc_ecma_transforms_react = { version = "59.0.0", path = "../swc_ecma_transforms_react", features = [
   "serde-impl",
 ], default-features = false }
-swc_ecma_transforms_typescript = { version = "58.0.0", path = "../swc_ecma_transforms_typescript", default-features = false }
+swc_ecma_transforms_typescript = { version = "59.0.0", path = "../swc_ecma_transforms_typescript", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 wasm-bindgen = { workspace = true, optional = true, default-features = false }
 

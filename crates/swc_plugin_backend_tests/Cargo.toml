@@ -40,7 +40,7 @@ swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-fea
   "typescript",
 ] }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
-swc_malloc = { version = "2.0.0", path = "../swc_malloc", default-features = false }
+swc_malloc = { version = "2.0.1", path = "../swc_malloc", default-features = false }
 swc_plugin_runner = { version = "36.0.0", path = "../swc_plugin_runner", features = [
   "encoding-impl",
   "plugin_transform_schema_v1",

@@ -7,7 +7,7 @@ include       = ["Cargo.toml", "src/**/*.rs", "src/lists/*.json"]
 license       = { workspace = true }
 name          = "swc_ecma_minifier"
 repository    = { workspace = true }
-version       = "65.0.6"
+version       = "65.0.7"
 
 [package.metadata.docs.rs]
 all-features = true
@@ -81,7 +81,7 @@ humansize                 = { workspace = true, default-features = false }
 par-core                  = { workspace = true, features = ["chili"], default-features = false }
 pretty_assertions         = { workspace = true, default-features = false }
 swc_ecma_testing          = { version = "29.0.1", path = "../swc_ecma_testing", default-features = false }
-swc_malloc                = { version = "2.0.0", path = "../swc_malloc", default-features = false }
+swc_malloc                = { version = "2.0.1", path = "../swc_malloc", default-features = false }
 testing                   = { version = "29.0.0", path = "../testing", default-features = false }
 walkdir                   = { workspace = true, default-features = false }
 

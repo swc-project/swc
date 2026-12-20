@@ -59,5 +59,5 @@ swc_ecma_transforms_compat = { version = "60.0.3", path = "../swc_ecma_transform
 swc_ecma_transforms_module = { version = "59.0.0", path = "../swc_ecma_transforms_module", default-features = false }
 swc_ecma_transforms_proposal = { version = "52.0.1", path = "../swc_ecma_transforms_proposal", default-features = false }
 swc_ecma_transforms_testing = { version = "56.0.1", path = "../swc_ecma_transforms_testing", default-features = false }
-swc_ecma_transforms_typescript = { version = "58.0.0", path = "../swc_ecma_transforms_typescript", default-features = false }
+swc_ecma_transforms_typescript = { version = "59.0.0", path = "../swc_ecma_transforms_typescript", default-features = false }
 testing = { version = "29.0.0", path = "../testing", default-features = false }

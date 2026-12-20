@@ -423,7 +423,7 @@ dependencies = [
 
 [[package]]
 name = "binding_macros"
-version = "84.0.0"
+version = "85.0.0"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -1745,7 +1745,7 @@ checksum = "2a2330da5de22e8a3cb63252ce2abb30116bf5265e89c0e01bc17015ce30a476"
 
 [[package]]
 name = "dbg-swc"
-version = "66.0.2"
+version = "67.0.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -5051,7 +5051,7 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "swc"
-version = "84.0.0"
+version = "85.0.0"
 dependencies = [
  "ansi_term",
  "anyhow",
@@ -5175,7 +5175,7 @@ dependencies = [
 
 [[package]]
 name = "swc_cli"
-version = "3.0.2"
+version = "4.0.0"
 dependencies = [
  "anyhow",
  "par-core",
@@ -5184,7 +5184,7 @@ dependencies = [
 
 [[package]]
 name = "swc_cli_impl"
-version = "87.0.0"
+version = "88.0.0"
 dependencies = [
  "anyhow",
  "assert_cmd",
@@ -5290,7 +5290,7 @@ dependencies = [
 
 [[package]]
 name = "swc_core"
-version = "87.0.2"
+version = "88.0.0"
 dependencies = [
  "anyhow",
  "binding_macros",
@@ -5844,7 +5844,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_minifier"
-version = "65.0.6"
+version = "65.0.7"
 dependencies = [
  "ansi_term",
  "anyhow",
@@ -5914,7 +5914,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_preset_env"
-version = "69.0.4"
+version = "70.0.0"
 dependencies = [
  "anyhow",
  "codspeed-criterion-compat",
@@ -6059,7 +6059,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms"
-version = "66.0.3"
+version = "67.0.0"
 dependencies = [
  "par-core",
  "swc_common",
@@ -6240,7 +6240,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms_react"
-version = "58.0.1"
+version = "59.0.0"
 dependencies = [
  "base64 0.23.1",
  "bytes-str",
@@ -6291,7 +6291,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecma_transforms_typescript"
-version = "58.0.0"
+version = "59.0.0"
 dependencies = [
  "bytes-str",
  "codspeed-criterion-compat",
@@ -6349,7 +6349,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ecmascript"
-version = "77.0.0"
+version = "78.0.0"
 dependencies = [
  "par-core",
  "swc_ecma_ast",
@@ -6722,7 +6722,7 @@ dependencies = [
 
 [[package]]
 name = "swc_malloc"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "mimalloc",
  "tikv-jemallocator",
@@ -6906,7 +6906,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ts_fast_strip"
-version = "61.0.0"
+version = "62.0.0"
 dependencies = [
  "anyhow",
  "codspeed-criterion-compat",
@@ -6926,7 +6926,7 @@ dependencies = [
 
 [[package]]
 name = "swc_ts_fast_strip_binding"
-version = "0.26.1"
+version = "0.27.0"
 dependencies = [
  "anyhow",
  "codspeed-criterion-compat",

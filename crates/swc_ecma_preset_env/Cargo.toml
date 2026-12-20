@@ -13,7 +13,7 @@ include = [
 license = { workspace = true }
 name = "swc_ecma_preset_env"
 repository = { workspace = true }
-version = "69.0.4"
+version = "70.0.0"
 
 [lib]
 bench = false
@@ -39,7 +39,7 @@ swc_atoms = { version = "11.0.0", path = "../swc_atoms", default-features = fals
 swc_common = { version = "28.0.0", path = "../swc_common", default-features = false }
 swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_transformer = { version = "24.1.0", path = "../swc_ecma_transformer" }
-swc_ecma_transforms = { version = "66.0.3", path = "../swc_ecma_transforms", features = [
+swc_ecma_transforms = { version = "67.0.0", path = "../swc_ecma_transforms", features = [
   "compat",
   "proposal",
 ] }

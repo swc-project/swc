@@ -60,7 +60,7 @@ swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", features = [
   "encoding-impl",
 ] }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
-swc_malloc = { version = "2.0.0", path = "../swc_malloc", default-features = false }
+swc_malloc = { version = "2.0.1", path = "../swc_malloc", default-features = false }
 testing = { version = "29.0.0", path = "../testing", default-features = false }
 
 [[example]]

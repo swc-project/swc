@@ -38,7 +38,7 @@ serde_json   = { workspace = true, default-features = true }
 smol_str     = { workspace = true, default-features = true }
 string_cache = { workspace = true, default-features = true }
 
-swc_malloc = { version = "2.0.0", path = "../swc_malloc", default-features = false }
+swc_malloc = { version = "2.0.1", path = "../swc_malloc", default-features = false }
 
 [[bench]]
 harness = false
