@@ -339,6 +339,29 @@ impl<I: Tokens> Parser<I> {
 
         self.assert_and_bump(Token::Using);
 
+        let decls = self.parse_using_declarators(start)?;
+
+        if !self
+            .statement_ctx()
+            .contains(StatementContext::AllowUsingDecl)
+        {
+            self.emit_err(self.span(start), SyntaxError::UsingDeclNotAllowed);
+        }
+
+        self.expect_general_semi()?;
+
+        Ok(Some(Box::new(UsingDecl {
+            span: self.span(start),
+            is_await,
+            decls,
+        })))
+    }
+
+    /// Parses the binding list of a `using` or `await using` declaration.
+    ///
+    /// The `using` keyword must be already consumed. `start` is the start of
+    /// the declaration, which is used for error spans.
+    fn parse_using_declarators(&mut self, start: BytePos) -> PResult<Vec<VarDeclarator>> {
         let mut decls = Vec::new();
         loop {
             // Handle
@@ -361,13 +384,6 @@ impl<I: Tokens> Parser<I> {
             self.emit_err(self.span(start), SyntaxError::UsingDeclNotEnabled);
         }
 
-        if !self
-            .statement_ctx()
-            .contains(StatementContext::AllowUsingDecl)
-        {
-            self.emit_err(self.span(start), SyntaxError::UsingDeclNotAllowed);
-        }
-
         for decl in &decls {
             match decl.name {
                 Pat::Ident(..) => {}
@@ -381,13 +397,18 @@ impl<I: Tokens> Parser<I> {
             }
         }
 
-        self.expect_general_semi()?;
+        Ok(decls)
+    }
 
-        Ok(Some(Box::new(UsingDecl {
-            span: self.span(start),
-            is_await,
-            decls,
-        })))
+    /// Returns `true` if the token after the current one continues a
+    /// declarator of a `using` declaration in the head of a `for` statement,
+    /// e.g. `=` in `for (using of = a;;)`.
+    fn peek_starts_using_declarator_rest(&mut self) -> bool {
+        let is_typescript = self.input().syntax().typescript();
+        peek!(self).is_some_and(|peek| {
+            matches!(peek, Token::Eq | Token::Comma | Token::Semi)
+                || (is_typescript && matches!(peek, Token::Colon | Token::Bang))
+        })
     }
 
     pub(super) fn parse_for_head(&mut self) -> PResult<TempForHead> {
@@ -489,6 +510,9 @@ impl<I: Tokens> Parser<I> {
 
         let mut is_using_decl = false;
         let mut is_await_using_decl = false;
+        // `Some(is_await)` if `init` is `using` or `await using`, followed by
+        // the binding list of a declaration in the head of a `for` statement.
+        let mut using_decl_in_for_init = None;
 
         if self.input().syntax().explicit_resource_management() {
             // using foo
@@ -513,7 +537,34 @@ impl<I: Tokens> Parser<I> {
             {
                 is_using_decl = maybe_using_decl;
                 is_await_using_decl = maybe_await_using_decl;
+            } else if maybe_using_decl
+                && self.is_ident_ref()
+                && !self.input().had_line_break_before_cur()
+                && (!self.input().is(Token::Of) || self.peek_starts_using_declarator_rest())
+            {
+                // for (using x = a; ...)
+                // for (await using x = a; ...)
+                //
+                // `for (using of x)` is a `for-of` statement that assigns to
+                // `using`, so `of` is a binding name only if a declarator
+                // follows it.
+                using_decl_in_for_init = Some(maybe_await_using_decl);
             }
+        }
+
+        if let Some(is_await) = using_decl_in_for_init {
+            let decls = with_grammar_context!(self, [~In, ?Yield, ?Await], |p| {
+                p.parse_using_declarators(start)
+            })?;
+
+            let decl = Box::new(UsingDecl {
+                span: self.span(start),
+                is_await,
+                decls,
+            });
+
+            expect!(self, Token::Semi);
+            return self.parse_normal_for_head(Some(VarDeclOrExpr::UsingDecl(decl)));
         }
 
         if is_using_decl {

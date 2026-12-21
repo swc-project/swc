@@ -15758,6 +15758,9 @@ impl<V: ?Sized + Visit> VisitWith<V> for VarDeclOrExpr {
             VarDeclOrExpr::VarDecl { 0: _field_0 } => {
                 <Box<VarDecl> as VisitWith<V>>::visit_with(_field_0, visitor);
             }
+            VarDeclOrExpr::UsingDecl { 0: _field_0 } => {
+                <Box<UsingDecl> as VisitWith<V>>::visit_with(_field_0, visitor);
+            }
             VarDeclOrExpr::Expr { 0: _field_0 } => {
                 <Box<Expr> as VisitWith<V>>::visit_with(_field_0, visitor);
             }
@@ -47716,6 +47719,17 @@ impl<V: ?Sized + VisitAstPath> VisitWithAstPath<V> for VarDeclOrExpr {
                     &mut *__ast_path,
                 );
             }
+            VarDeclOrExpr::UsingDecl { 0: _field_0 } => {
+                let mut __ast_path = __ast_path.with_guard(AstParentNodeRef::VarDeclOrExpr(
+                    self,
+                    self::fields::VarDeclOrExprField::UsingDecl,
+                ));
+                <Box<UsingDecl> as VisitWithAstPath<V>>::visit_with_ast_path(
+                    _field_0,
+                    visitor,
+                    &mut *__ast_path,
+                );
+            }
             VarDeclOrExpr::Expr { 0: _field_0 } => {
                 let mut __ast_path = __ast_path.with_guard(AstParentNodeRef::VarDeclOrExpr(
                     self,
@@ -65837,6 +65851,9 @@ impl<V: ?Sized + VisitMut> VisitMutWith<V> for VarDeclOrExpr {
         match self {
             VarDeclOrExpr::VarDecl { 0: _field_0 } => {
                 <Box<VarDecl> as VisitMutWith<V>>::visit_mut_with(_field_0, visitor);
+            }
+            VarDeclOrExpr::UsingDecl { 0: _field_0 } => {
+                <Box<UsingDecl> as VisitMutWith<V>>::visit_mut_with(_field_0, visitor);
             }
             VarDeclOrExpr::Expr { 0: _field_0 } => {
                 <Box<Expr> as VisitMutWith<V>>::visit_mut_with(_field_0, visitor);
@@ -92402,6 +92419,16 @@ impl<V: ?Sized + VisitMutAstPath> VisitMutWithAstPath<V> for VarDeclOrExpr {
                     &mut *__ast_path,
                 );
             }
+            VarDeclOrExpr::UsingDecl { 0: _field_0 } => {
+                let mut __ast_path = __ast_path.with_guard(AstParentKind::VarDeclOrExpr(
+                    self::fields::VarDeclOrExprField::UsingDecl,
+                ));
+                <Box<UsingDecl> as VisitMutWithAstPath<V>>::visit_mut_with_ast_path(
+                    _field_0,
+                    visitor,
+                    &mut *__ast_path,
+                );
+            }
             VarDeclOrExpr::Expr { 0: _field_0 } => {
                 let mut __ast_path = __ast_path.with_guard(AstParentKind::VarDeclOrExpr(
                     self::fields::VarDeclOrExprField::Expr,
@@ -110119,6 +110146,10 @@ impl<V: ?Sized + Fold> FoldWith<V> for VarDeclOrExpr {
             VarDeclOrExpr::VarDecl { 0: _field_0 } => {
                 let _field_0 = <Box<VarDecl> as FoldWith<V>>::fold_with(_field_0, visitor);
                 VarDeclOrExpr::VarDecl { 0: _field_0 }
+            }
+            VarDeclOrExpr::UsingDecl { 0: _field_0 } => {
+                let _field_0 = <Box<UsingDecl> as FoldWith<V>>::fold_with(_field_0, visitor);
+                VarDeclOrExpr::UsingDecl { 0: _field_0 }
             }
             VarDeclOrExpr::Expr { 0: _field_0 } => {
                 let _field_0 = <Box<Expr> as FoldWith<V>>::fold_with(_field_0, visitor);
@@ -138347,6 +138378,17 @@ impl<V: ?Sized + FoldAstPath> FoldWithAstPath<V> for VarDeclOrExpr {
                 );
                 VarDeclOrExpr::VarDecl { 0: _field_0 }
             }
+            VarDeclOrExpr::UsingDecl { 0: _field_0 } => {
+                let mut __ast_path = __ast_path.with_guard(AstParentKind::VarDeclOrExpr(
+                    self::fields::VarDeclOrExprField::UsingDecl,
+                ));
+                let _field_0 = <Box<UsingDecl> as FoldWithAstPath<V>>::fold_with_ast_path(
+                    _field_0,
+                    visitor,
+                    &mut *__ast_path,
+                );
+                VarDeclOrExpr::UsingDecl { 0: _field_0 }
+            }
             VarDeclOrExpr::Expr { 0: _field_0 } => {
                 let mut __ast_path = __ast_path.with_guard(AstParentKind::VarDeclOrExpr(
                     self::fields::VarDeclOrExprField::Expr,
@@ -144301,6 +144343,8 @@ pub mod fields {
     pub enum VarDeclOrExprField {
         #[doc = "Represents [`VarDeclOrExpr::VarDecl`]"]
         VarDecl,
+        #[doc = "Represents [`VarDeclOrExpr::UsingDecl`]"]
+        UsingDecl,
         #[doc = "Represents [`VarDeclOrExpr::Expr`]"]
         Expr,
     }
@@ -149498,6 +149542,7 @@ impl<'ast> NodeRef<'ast> {
             },
             NodeRef::VarDeclOrExpr(node) => match node {
                 VarDeclOrExpr::VarDecl(v0) => Box::new(::std::iter::once(NodeRef::VarDecl(v0))),
+                VarDeclOrExpr::UsingDecl(v0) => Box::new(::std::iter::once(NodeRef::UsingDecl(v0))),
                 VarDeclOrExpr::Expr(v0) => Box::new(::std::iter::once(NodeRef::Expr(v0))),
                 _ => Box::new(::std::iter::empty::<NodeRef<'ast>>()),
             },

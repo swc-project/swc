@@ -1260,6 +1260,11 @@ fn replace_this_in_stmt(stmt: &mut Stmt, this_var: &Ident) {
                             replace_this_in_var_declarator(decl, this_var);
                         }
                     }
+                    VarDeclOrExpr::UsingDecl(using_decl) => {
+                        for decl in &mut using_decl.decls {
+                            replace_this_in_var_declarator(decl, this_var);
+                        }
+                    }
                     VarDeclOrExpr::Expr(expr) => {
                         replace_this_in_expr(expr, this_var);
                     }

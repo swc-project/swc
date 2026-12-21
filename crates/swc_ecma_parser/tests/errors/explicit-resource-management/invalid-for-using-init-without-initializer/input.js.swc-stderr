@@ -1,0 +1,5 @@
+  x Using declaration requires initializer
+   ,-[$DIR/tests/errors/explicit-resource-management/invalid-for-using-init-without-initializer/input.js:1:1]
+ 1 | for (using x; ; );
+   :      ^^^^^^^
+   `----
