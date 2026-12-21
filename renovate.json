@@ -6,6 +6,7 @@
     "updateNotScheduled": false,
     "automergeStrategy": "squash",
     "automergeType": "pr",
+    "minimumReleaseAge": "5 days",
     "packageRules": [
         {
             "matchCurrentVersion": "< 1.0.0",
@@ -26,8 +27,7 @@
         },
         {
             "groupName": "npm",
-            "matchDatasources": ["npm"],
-            "minimumReleaseAge": "3 days"
+            "matchDatasources": ["npm"]
         },
         {
             "description": "First-party packages are managed by this repository and do not need a third-party release cooldown.",
@@ -37,13 +37,11 @@
         },
         {
             "groupName": "cargo",
-            "matchDatasources": ["crate"],
-            "minimumReleaseAge": "3 days"
+            "matchDatasources": ["crate"]
         },
         {
             "groupName": "actions",
             "matchManagers": ["github-actions"],
-            "minimumReleaseAge": "3 days",
             "automerge": true
         },
         {
