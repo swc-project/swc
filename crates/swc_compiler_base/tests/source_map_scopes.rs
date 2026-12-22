@@ -14,7 +14,10 @@ use swc_compiler_base::{
     source_map_scopes::{collect_additional_names, encode_scopes},
     IdentCollector, PrintArgs, SourceMapsConfig,
 };
-use swc_ecma_ast::{EsVersion, Module, Program, SourceMapperExt};
+use swc_ecma_ast::{
+    BindingIdent, Decl, EsVersion, Ident, Lit, Module, ModuleItem, Number, Pat, Program,
+    SourceMapperExt, Stmt, VarDecl, VarDeclKind, VarDeclarator,
+};
 use swc_ecma_codegen::{
     text_writer::{JsWriter, ScopeRecord},
     Config as CodegenConfig, Emitter,
@@ -740,4 +743,34 @@ fn orders_original_scopes_by_original_position() {
             ("c", "function", (2, 0), (2, 23), vec!["z".to_string()]),
         ]
     );
+}
+
+#[test]
+fn does_not_record_synthetic_bindings_as_original_variables() {
+    let (map_json, _) = print_program_map("let original = 1;\n", true, None, |program| {
+        let Program::Module(Module { body, .. }) = program else {
+            unreachable!()
+        };
+        // A binding injected by a transform, without a span.
+        body.insert(
+            0,
+            ModuleItem::Stmt(Stmt::Decl(Decl::Var(Box::new(VarDecl {
+                span: DUMMY_SP,
+                kind: VarDeclKind::Var,
+                decls: vec![VarDeclarator {
+                    span: DUMMY_SP,
+                    name: Pat::Ident(BindingIdent::from(Ident::new_no_ctxt(
+                        "__synthetic".into(),
+                        DUMMY_SP,
+                    ))),
+                    init: Some(Lit::Num(Number::from(1.0)).into()),
+                    definite: false,
+                }],
+                ..Default::default()
+            })))),
+        );
+    });
+
+    let root = decode_first_original_scope(&map_json);
+    assert_eq!(root.variables, vec!["original".to_string()]);
 }
