@@ -14,7 +14,10 @@ use swc_compiler_base::{
     source_map_scopes::{collect_additional_names, encode_scopes},
     IdentCollector, PrintArgs, SourceMapsConfig,
 };
-use swc_ecma_ast::{EsVersion, Program, SourceMapperExt};
+use swc_ecma_ast::{
+    BindingIdent, Decl, EsVersion, Ident, Lit, Module, ModuleItem, Number, Pat, Program,
+    SourceMapperExt, Stmt, VarDecl, VarDeclKind, VarDeclarator,
+};
 use swc_ecma_codegen::{
     text_writer::{JsWriter, ScopeRecord},
     Config as CodegenConfig, Emitter,
@@ -42,8 +45,23 @@ fn print_map(
     emit_source_map_scopes: bool,
     orig: Option<swc_sourcemap::SourceMap>,
 ) -> (Value, swc_sourcemap::SourceMap) {
+    print_program_map(
+        "function foo(a){let b=a;return b}",
+        emit_source_map_scopes,
+        orig,
+        |_| {},
+    )
+}
+
+fn print_program_map(
+    src: &str,
+    emit_source_map_scopes: bool,
+    orig: Option<swc_sourcemap::SourceMap>,
+    transform: impl FnOnce(&mut Program),
+) -> (Value, swc_sourcemap::SourceMap) {
     let cm: Lrc<SourceMap> = Lrc::new(SourceMap::new(FilePathMapping::empty()));
-    let program = parse_program(cm.clone(), "function foo(a){let b=a;return b}");
+    let mut program = parse_program(cm.clone(), src);
+    transform(&mut program);
 
     let mut names = IdentCollector {
         names: FxHashMap::default(),
@@ -561,4 +579,198 @@ fn skips_original_scope_at_synthesized_positions() {
         .expect("original scope of `foo`");
     assert_eq!(foo.start, (0, 0));
     assert_eq!(foo.end, (2, 1));
+}
+
+/// A decoded original scope with its nested scopes. Unlike
+/// [`DecodedOriginalScope`], this keeps the tree, to check nesting and order.
+#[derive(Debug)]
+struct OriginalScope {
+    start: (u32, u32),
+    end: (u32, u32),
+    name: Option<String>,
+    kind: Option<String>,
+    variables: Vec<String>,
+    children: Vec<OriginalScope>,
+}
+
+/// Decodes the original scope tree of the first source, written independently
+/// from the encoder following the proposal text.
+fn decode_first_original_scope(map: &Value) -> OriginalScope {
+    let names = map["names"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_string())
+        .collect::<Vec<_>>();
+    let items = map["scopes"]
+        .as_str()
+        .unwrap()
+        .split(',')
+        .collect::<Vec<_>>();
+
+    struct State<'a> {
+        items: Vec<&'a str>,
+        idx: usize,
+        line: u32,
+        column: u32,
+        name: i64,
+        kind: i64,
+        variable: i64,
+        names: Vec<String>,
+    }
+
+    fn parse(state: &mut State) -> OriginalScope {
+        let start = decode_vlqs(state.items[state.idx]);
+        state.idx += 1;
+        assert_eq!(start[0], 1, "expected original scope start");
+        let flags = start[1];
+        let line_delta = start[2] as u32;
+        state.line += line_delta;
+        state.column = if line_delta == 0 {
+            state.column + start[3] as u32
+        } else {
+            start[3] as u32
+        };
+        let mut rest = start[4..].iter();
+        let name = (flags & 1 != 0).then(|| {
+            state.name += signed(*rest.next().unwrap());
+            state.names[state.name as usize].clone()
+        });
+        let kind = (flags & 2 != 0).then(|| {
+            state.kind += signed(*rest.next().unwrap());
+            state.names[state.kind as usize].clone()
+        });
+        let mut scope = OriginalScope {
+            start: (state.line, state.column),
+            end: (0, 0),
+            name,
+            kind,
+            variables: vec![],
+            children: vec![],
+        };
+        loop {
+            let item = decode_vlqs(state.items[state.idx]);
+            match item[0] {
+                1 => scope.children.push(parse(state)),
+                2 => {
+                    state.idx += 1;
+                    let line_delta = item[1] as u32;
+                    state.line += line_delta;
+                    state.column = if line_delta == 0 {
+                        state.column + item[2] as u32
+                    } else {
+                        item[2] as u32
+                    };
+                    scope.end = (state.line, state.column);
+                    return scope;
+                }
+                3 => {
+                    state.idx += 1;
+                    for v in &item[1..] {
+                        state.variable += signed(*v);
+                        scope
+                            .variables
+                            .push(state.names[state.variable as usize].clone());
+                    }
+                }
+                tag => panic!("unexpected tag {tag} in original scope tree"),
+            }
+        }
+    }
+
+    let mut state = State {
+        items,
+        idx: 0,
+        line: 0,
+        column: 0,
+        name: 0,
+        kind: 0,
+        variable: 0,
+        names,
+    };
+    parse(&mut state)
+}
+
+fn assert_properly_nested(scope: &OriginalScope) {
+    assert!(scope.start <= scope.end, "{scope:?}");
+    let mut prev_end = scope.start;
+    for child in &scope.children {
+        assert!(child.start >= prev_end, "unordered/overlapping: {scope:#?}");
+        assert!(child.end <= scope.end, "not contained: {scope:#?}");
+        prev_end = child.end;
+        assert_properly_nested(child);
+    }
+}
+
+#[test]
+fn orders_original_scopes_by_original_position() {
+    // Simulates a transform that reorders code (e.g. the compressor or a
+    // bundler hoisting declarations): the functions are emitted in reverse
+    // order.
+    let (map_json, _) = print_program_map(
+        "function a(x){return x}\nfunction b(y){return y}\nfunction c(z){return z}\n",
+        true,
+        None,
+        |program| {
+            let Program::Module(Module { body, .. }) = program else {
+                unreachable!()
+            };
+            body.reverse();
+        },
+    );
+
+    let root = decode_first_original_scope(&map_json);
+    assert_properly_nested(&root);
+    assert_eq!(root.kind.as_deref(), Some("module"));
+    let functions = root
+        .children
+        .iter()
+        .map(|s| {
+            (
+                s.name.as_deref().unwrap(),
+                s.kind.as_deref().unwrap(),
+                s.start,
+                s.end,
+                s.variables.clone(),
+            )
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(
+        functions,
+        vec![
+            ("a", "function", (0, 0), (0, 23), vec!["x".to_string()]),
+            ("b", "function", (1, 0), (1, 23), vec!["y".to_string()]),
+            ("c", "function", (2, 0), (2, 23), vec!["z".to_string()]),
+        ]
+    );
+}
+
+#[test]
+fn does_not_record_synthetic_bindings_as_original_variables() {
+    let (map_json, _) = print_program_map("let original = 1;\n", true, None, |program| {
+        let Program::Module(Module { body, .. }) = program else {
+            unreachable!()
+        };
+        // A binding injected by a transform, without a span.
+        body.insert(
+            0,
+            ModuleItem::Stmt(Stmt::Decl(Decl::Var(Box::new(VarDecl {
+                span: DUMMY_SP,
+                kind: VarDeclKind::Var,
+                decls: vec![VarDeclarator {
+                    span: DUMMY_SP,
+                    name: Pat::Ident(BindingIdent::from(Ident::new_no_ctxt(
+                        "__synthetic".into(),
+                        DUMMY_SP,
+                    ))),
+                    init: Some(Lit::Num(Number::from(1.0)).into()),
+                    definite: false,
+                }],
+                ..Default::default()
+            })))),
+        );
+    });
+
+    let root = decode_first_original_scope(&map_json);
+    assert_eq!(root.variables, vec!["original".to_string()]);
 }
