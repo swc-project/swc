@@ -596,7 +596,7 @@ where
             let b = self.buf.clone();
             let mut buf = b.borrow_mut();
 
-            *name = Some(buf.clone().into());
+            *name = Some(buf.as_str().into());
 
             buf.clear();
         }
@@ -607,7 +607,7 @@ where
             let b = self.buf.clone();
             let mut buf = b.borrow_mut();
 
-            *public_id = Some(buf.clone().into());
+            *public_id = Some(buf.as_str().into());
 
             buf.clear();
         }
@@ -618,7 +618,7 @@ where
             let b = self.buf.clone();
             let mut buf = b.borrow_mut();
 
-            *system_id = Some(buf.clone().into());
+            *system_id = Some(buf.as_str().into());
 
             buf.clear();
         }
@@ -631,7 +631,7 @@ where
 
             match &mut token {
                 Token::Doctype { raw, .. } => {
-                    *raw = Some(Atom::new(sub_buf.clone()));
+                    *raw = Some(Atom::new(sub_buf.as_str()));
                 }
                 _ => {
                     unreachable!();
@@ -722,8 +722,8 @@ where
             let b = self.sub_buf.clone();
             let mut sub_buf = b.borrow_mut();
 
-            *tag_name = buf.clone().into();
-            *raw_tag_name = Some(Atom::new(sub_buf.clone()));
+            *tag_name = buf.as_str().into();
+            *raw_tag_name = Some(Atom::new(sub_buf.as_str()));
 
             buf.clear();
             sub_buf.clear();
@@ -837,8 +837,8 @@ where
                     let b = self.sub_buf.clone();
                     let mut sub_buf = b.borrow_mut();
 
-                    let name: Atom = buf.clone().into();
-                    let raw_name = Atom::new(sub_buf.clone());
+                    let name: Atom = buf.as_str().into();
+                    let raw_name = Atom::new(sub_buf.as_str());
                     let span = Span::new(attribute_start_position, self.cur_pos);
 
                     if self.attributes_validator.contains(&name) {
@@ -949,7 +949,7 @@ where
                     let mut sub_buf = b.borrow_mut();
 
                     if !buf.is_empty() {
-                        last.value = Some(buf.clone().into());
+                        last.value = Some(buf.as_str().into());
                     } else if !sub_buf.is_empty() {
                         last.value = Some("".into());
                     }
@@ -957,7 +957,7 @@ where
                     buf.clear();
 
                     if !sub_buf.is_empty() {
-                        last.raw_value = Some(Atom::new(sub_buf.clone()));
+                        last.raw_value = Some(Atom::new(sub_buf.as_str()));
 
                         sub_buf.clear();
                     }
@@ -1079,8 +1079,8 @@ where
         }
 
         self.emit_token(Token::Comment {
-            data: buf.clone().into(),
-            raw: Some(Atom::new(sub_buf.clone())),
+            data: buf.as_str().into(),
+            raw: Some(Atom::new(sub_buf.as_str())),
         });
 
         buf.clear();
