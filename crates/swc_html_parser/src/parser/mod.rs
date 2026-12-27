@@ -419,7 +419,7 @@ where
     }
 
     fn node_to_child(&mut self, node: RcNode) -> Child {
-        let start_span = node.start_span.take();
+        let start_span = node.start_span;
 
         match &node.data {
             Data::DocumentType {
@@ -7857,7 +7857,7 @@ where
 
             // 15.
             let start_span = match &furthest_block.1.children.borrow().first() {
-                Some(first) => first.start_span.borrow().lo,
+                Some(first) => first.start_span.lo,
                 _ => token_and_info.span.lo(),
             };
             let new_element = self.create_element_for_token(
@@ -8147,10 +8147,8 @@ where
         // this is a parse error.
         match self.open_elements_stack.items.last() {
             Some(node) if !is_html_element!(node, "td" | "th") => {
-                self.errors.push(Error::new(
-                    *node.start_span.borrow(),
-                    ErrorKind::UnclosedElementsCell,
-                ));
+                self.errors
+                    .push(Error::new(node.start_span, ErrorKind::UnclosedElementsCell));
             }
             _ => {}
         }
@@ -8812,9 +8810,7 @@ where
                             }
                         }
 
-                        let mut span = last.end_span.borrow_mut();
-
-                        *span = Some(token_and_info.span);
+                        last.end_span.set(Some(token_and_info.span));
 
                         return Ok(());
                     }
@@ -8849,9 +8845,7 @@ where
                                     }
                                 }
 
-                                let mut span = previous.end_span.borrow_mut();
-
-                                *span = Some(token_and_info.span);
+                                previous.end_span.set(Some(token_and_info.span));
 
                                 return Ok(());
                             }
@@ -9000,13 +8994,11 @@ where
 
     fn update_end_tag_span(&self, node: Option<&RcNode>, span: Span) {
         if let Some(node) = node {
-            if node.start_span.borrow().is_dummy() {
+            if node.start_span.is_dummy() {
                 return;
             }
 
-            let mut end_tag_span = node.end_span.borrow_mut();
-
-            *end_tag_span = Some(span);
+            node.end_span.set(Some(span));
         }
     }
 }
