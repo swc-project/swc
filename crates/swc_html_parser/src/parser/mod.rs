@@ -507,17 +507,24 @@ where
                     }
                 }
             }
-            Data::Text { data, raw } => {
+            Data::Text(text) => {
                 let span = if let Some(end_span) = node.end_span.take() {
                     Span::new(start_span.lo(), end_span.hi())
                 } else {
                     start_span
                 };
 
+                let text = text.take();
+                let data: Atom = text.data.into();
+                let raw = match text.raw {
+                    Some(raw) => raw.into(),
+                    None => data.clone(),
+                };
+
                 Child::Text(Text {
                     span,
-                    data: data.take().into(),
-                    raw: Some(raw.take().into()),
+                    data,
+                    raw: Some(raw),
                 })
             }
             Data::Comment { data, raw } => Child::Comment(Comment {
@@ -8770,23 +8777,13 @@ where
                 let children = parent.children.borrow();
 
                 if let Some(last) = children.last() {
-                    if let Data::Text {
-                        data,
-                        raw: raw_data,
-                    } = &last.data
-                    {
+                    if let Data::Text(text) = &last.data {
                         match &token_and_info.token {
                             Token::Character {
                                 value: c,
                                 raw: raw_c,
                             } => {
-                                data.borrow_mut().push(*c);
-
-                                if let Some(Raw::Same) = raw_c {
-                                    raw_data.borrow_mut().push(*c);
-                                } else if let Some(Raw::Atom(raw_c)) = raw_c {
-                                    raw_data.borrow_mut().push_str(raw_c);
-                                }
+                                text.borrow_mut().push(*c, raw_c);
                             }
                             _ => {
                                 unreachable!();
@@ -8807,23 +8804,13 @@ where
                         let children = parent.children.borrow();
 
                         if let Some(previous) = children.get(i - 1) {
-                            if let Data::Text {
-                                data,
-                                raw: raw_data,
-                            } = &previous.data
-                            {
+                            if let Data::Text(text) = &previous.data {
                                 match &token_and_info.token {
                                     Token::Character {
                                         value: c,
                                         raw: raw_c,
                                     } => {
-                                        data.borrow_mut().push(*c);
-
-                                        if let Some(Raw::Same) = raw_c {
-                                            raw_data.borrow_mut().push(*c);
-                                        } else if let Some(Raw::Atom(raw_c)) = raw_c {
-                                            raw_data.borrow_mut().push_str(raw_c);
-                                        }
+                                        text.borrow_mut().push(*c, raw_c);
                                     }
                                     _ => {
                                         unreachable!();
@@ -8846,31 +8833,17 @@ where
         // document is the same as that of the element in which the adjusted
         // insertion location finds itself, and insert the newly created node at
         // the adjusted insertion location.
-        let (data, raw) = match &token_and_info.token {
+        let text = match &token_and_info.token {
             Token::Character {
                 value: c,
                 raw: raw_c,
-            } => {
-                let mut data = String::with_capacity(64);
-
-                data.push(*c);
-
-                let mut raw = String::with_capacity(64);
-
-                if let Some(Raw::Same) = raw_c {
-                    raw.push(*c);
-                } else if let Some(Raw::Atom(raw_c)) = raw_c {
-                    raw.push_str(raw_c);
-                }
-
-                (RefCell::new(data), RefCell::new(raw))
-            }
+            } => TextData::new(*c, raw_c),
             _ => {
                 unreachable!()
             }
         };
 
-        let text = Node::new(Data::Text { data, raw }, token_and_info.span);
+        let text = Node::new(Data::Text(RefCell::new(text)), token_and_info.span);
 
         self.insert_at_position(adjusted_insertion_location, text);
 
