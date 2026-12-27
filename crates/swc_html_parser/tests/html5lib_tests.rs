@@ -555,6 +555,39 @@ fn modern_select_override(input: &Path, extension: &str) -> Option<PathBuf> {
     path.exists().then_some(path)
 }
 
+/// Writes a generated fixture file for the tree construction tests.
+///
+/// The `.dat` test cases generate the files in `html5lib-tests-fixture`, and
+/// the `.html` test cases read the same files. The test harness runs both
+/// kinds of test cases in parallel. A plain `fs::write` truncates the file
+/// before it writes the new content, so a parallel reader can see an empty or
+/// partial file and fail at random.
+///
+/// To prevent this race, this function does not write the file when its
+/// content is already correct, which is the usual case because the generated
+/// files are committed. When the content changes, it writes a temporary file
+/// and renames it over the target, so a reader sees either the old or the new
+/// content.
+fn write_fixture_file(path: &Path, contents: &str) {
+    if fs::read(path).is_ok_and(|existing| existing == contents.as_bytes()) {
+        return;
+    }
+
+    let mut tmp_path = path.as_os_str().to_owned();
+    tmp_path.push(".tmp");
+    let tmp_path = PathBuf::from(tmp_path);
+
+    fs::write(&tmp_path, contents)
+        .unwrap_or_else(|err| panic!("failed to write {}: {err}", tmp_path.display()));
+    fs::rename(&tmp_path, path).unwrap_or_else(|err| {
+        panic!(
+            "failed to rename {} to {}: {err}",
+            tmp_path.display(),
+            path.display()
+        )
+    });
+}
+
 #[testing::fixture("tests/html5lib-tests/tree-construction/**/*.dat")]
 #[testing::fixture("tests/html5lib-tests-fixture/**/*.html")]
 fn html5lib_test_tree_construction(input: PathBuf) {
@@ -694,8 +727,7 @@ fn html5lib_test_tree_construction(input: PathBuf) {
 
             html_path.push(file_stem.clone() + ".html");
 
-            fs::write(html_path, data.join("\n"))
-                .expect("Something went wrong when writing to the file {:?}");
+            write_fixture_file(&html_path, &data.join("\n"));
 
             let mut dom_snapshot_path = dir.clone();
 
@@ -707,16 +739,14 @@ fn html5lib_test_tree_construction(input: PathBuf) {
                 dom.push('\n');
             }
 
-            fs::write(dom_snapshot_path, dom)
-                .expect("Something went wrong when writing to the file");
+            write_fixture_file(&dom_snapshot_path, &dom);
 
             let errors = errors.join("\n");
             let mut errors_snapshot_path = dir.clone();
 
             errors_snapshot_path.push(file_stem.clone() + ".output.stderr");
 
-            fs::write(errors_snapshot_path, errors)
-                .expect("Something went wrong when writing to the file");
+            write_fixture_file(&errors_snapshot_path, &errors);
 
             counter += 1;
         }
