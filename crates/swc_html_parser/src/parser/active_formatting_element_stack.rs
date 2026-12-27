@@ -135,4 +135,8 @@ impl ActiveFormattingElementStack {
             }
         }
     }
+
+    pub fn clear(&mut self) {
+        self.items.clear();
+    }
 }
