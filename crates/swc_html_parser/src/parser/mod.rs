@@ -133,15 +133,34 @@ where
         mem::take(&mut self.errors)
     }
 
+    fn clear_tree_builder_state(&mut self) {
+        self.context_element = None;
+        self.template_insertion_mode_stack.clear();
+        self.head_element_pointer = None;
+        self.form_element_pointer = None;
+        self.open_elements_stack.clear();
+        self.active_formatting_elements.clear();
+        self.pending_character_tokens.clear();
+    }
+
     pub fn parse_document(&mut self) -> PResult<Document> {
         let start = self.input.cur_span()?;
 
         self.document = Some(self.create_document(None));
 
         self.run()?;
+        self.clear_tree_builder_state();
 
-        let document = &mut self.document.take().unwrap();
+        let document = self.document.take().unwrap();
+        let mode = match &document.data {
+            Data::Document { mode, .. } => *mode.borrow(),
+            _ => {
+                unreachable!();
+            }
+        };
         let nodes = document.children.take();
+        drop(document);
+
         let mut children = Vec::with_capacity(nodes.len());
 
         for node in nodes {
@@ -149,12 +168,6 @@ where
         }
 
         let last = self.input.last_pos()?;
-        let mode = match &document.data {
-            Data::Document { mode, .. } => *mode.borrow(),
-            _ => {
-                unreachable!();
-            }
-        };
 
         Ok(Document {
             span: Span::new(start.lo(), last),
@@ -359,8 +372,12 @@ where
         let start = self.input.cur_span()?;
 
         self.run()?;
+        self.clear_tree_builder_state();
 
         let nodes = root.children.take();
+        self.document = None;
+        drop(root);
+
         let mut children = Vec::with_capacity(nodes.len());
 
         for node in nodes {
@@ -404,7 +421,7 @@ where
     fn node_to_child(&mut self, node: RcNode) -> Child {
         let start_span = node.start_span.take();
 
-        match node.data.clone() {
+        match &node.data {
             Data::DocumentType {
                 name,
                 public_id,
@@ -412,10 +429,10 @@ where
                 raw,
             } => Child::DocumentType(DocumentType {
                 span: start_span,
-                name,
-                public_id,
-                system_id,
-                raw,
+                name: name.clone(),
+                public_id: public_id.clone(),
+                system_id: system_id.clone(),
+                raw: raw.clone(),
             }),
             Data::Element {
                 namespace,
@@ -423,14 +440,16 @@ where
                 attributes,
                 is_self_closing,
             } => {
+                let namespace = *namespace;
+                let tag_name = tag_name.clone();
+                let is_self_closing = *is_self_closing;
+                let attributes = attributes.take();
                 let nodes = node.children.take();
                 let mut new_children = Vec::with_capacity(nodes.len());
 
                 for node in nodes {
                     new_children.push(self.node_to_child(node));
                 }
-
-                let attributes = attributes.take();
 
                 match &*tag_name {
                     "html" | "body" if namespace == Namespace::HTML => {
@@ -522,8 +541,8 @@ where
             }
             Data::Comment { data, raw } => Child::Comment(Comment {
                 span: start_span,
-                data,
-                raw,
+                data: data.clone(),
+                raw: raw.clone(),
             }),
             _ => {
                 unreachable!();

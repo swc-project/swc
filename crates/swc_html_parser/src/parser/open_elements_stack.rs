@@ -159,6 +159,11 @@ impl OpenElementsStack {
         self.template_element_count > 0
     }
 
+    pub fn clear(&mut self) {
+        self.items.clear();
+        self.template_element_count = 0;
+    }
+
     // The stack of open elements is said to have an element target node in a
     // specific scope consisting of a list of element types list when the
     // following algorithm terminates in a match state:
