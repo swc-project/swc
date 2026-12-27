@@ -46,8 +46,8 @@ pub struct Node {
     pub parent: Cell<Option<WeakNode>>,
     pub children: RefCell<Vec<RcNode>>,
     pub data: Data,
-    pub start_span: RefCell<Span>,
-    pub end_span: RefCell<Option<Span>>,
+    pub start_span: Span,
+    pub end_span: Cell<Option<Span>>,
 }
 
 impl Node {
@@ -56,8 +56,8 @@ impl Node {
         Rc::new(Node {
             parent: Cell::new(None),
             children: RefCell::new(Vec::new()),
-            start_span: RefCell::new(span),
-            end_span: RefCell::new(None),
+            start_span: span,
+            end_span: Cell::new(None),
             data,
         })
     }
