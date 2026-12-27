@@ -15,6 +15,58 @@ pub struct TokenAndInfo {
     pub token: Token,
 }
 
+#[derive(Debug, Default, Clone)]
+pub struct TextData {
+    pub data: String,
+    /// `None` when `raw` is identical to `data`.
+    pub raw: Option<String>,
+}
+
+impl TextData {
+    pub fn new(c: char, raw_c: &Option<Raw>) -> Self {
+        let mut data = String::new();
+        data.push(c);
+
+        let raw = match raw_c {
+            Some(Raw::Same) => None,
+            Some(Raw::Atom(raw_c)) => Some(raw_c.to_string()),
+            None => Some(String::new()),
+        };
+
+        Self { data, raw }
+    }
+
+    pub fn push(&mut self, c: char, raw_c: &Option<Raw>) {
+        match (&mut self.raw, raw_c) {
+            (None, Some(Raw::Same)) => {
+                self.data.push(c);
+            }
+            (None, Some(Raw::Atom(raw_c))) => {
+                let mut raw = String::with_capacity(self.data.len() + raw_c.len());
+                raw.push_str(&self.data);
+                raw.push_str(raw_c);
+                self.raw = Some(raw);
+                self.data.push(c);
+            }
+            (None, None) => {
+                self.raw = Some(self.data.clone());
+                self.data.push(c);
+            }
+            (Some(raw), Some(Raw::Same)) => {
+                self.data.push(c);
+                raw.push(c);
+            }
+            (Some(raw), Some(Raw::Atom(raw_c))) => {
+                self.data.push(c);
+                raw.push_str(raw_c);
+            }
+            (Some(_), None) => {
+                self.data.push(c);
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Data {
     Document {
@@ -32,10 +84,7 @@ pub enum Data {
         attributes: RefCell<Vec<Attribute>>,
         is_self_closing: bool,
     },
-    Text {
-        data: RefCell<String>,
-        raw: RefCell<String>,
-    },
+    Text(RefCell<TextData>),
     Comment {
         data: Atom,
         raw: Option<Atom>,
