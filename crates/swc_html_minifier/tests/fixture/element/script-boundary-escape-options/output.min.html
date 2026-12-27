@@ -1,0 +1,16 @@
+<!doctype html><title>Script boundaries</title><body><script>//
+/*! <script> */f("a");//! <\/script
+//
+</script>
+<div>breaker</div>
+<script>/*! keep "this" */f("<\/SCRIPT>")</script>
+<div>breaker</div>
+<script>/*! <\!-- */f("<script>")</script>
+<div>breaker</div>
+<script>f(String.raw`<!--`,/*! <\script> */"a");/*! <\/script> */</script>
+<div>breaker</div>
+<script type=text/custom-css>.a:before{content:"<\/SCRIPT>";background:url(<\/script/>)}</script>
+<div>breaker</div>
+<script type=text/custom-css>.a:before{content:"<!--<\script></style>"}</script>
+<div>breaker</div>
+<script type=text/custom-css>:root{--x:</**//script >;--y:<!--</**/script >}</script>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html>
+<head>
+<title>Style boundaries</title>
+<style>.a::before { content: "\3c/style><img src=x>"; }</style>
+<style media="print">.b::before { content: "<\/style>"; } .c::before { content: "<\/STYLE>"; }</style>
+<style media="screen">.d::before { content: "<\/style x>"; } .e::before { content: "<\/style/>"; } .f::before { content: "</styles></script>"; }</style>
+</head>
+<body>
+<style>.g { background: url("\3c/style><img src=x>"); } .h { background: url(\3c/style>); }</style>
+<div style="background: url('\3c/style>')">breaker</div>
+<style>@media (width < 600px) { .i { color: red; } }</style>
+<div>breaker</div>
+<style>:root { --x: </**//style >; }</style>
+<div>breaker</div>
+<style>:root { --a: "\"" </**//style > '\3c/style>' url(\3c/style>) </**//STYLE >; --b: \</**//style >; }</style>
+<div>breaker</div>
+<svg><style>.j::before { content: "\3c/STYLE>"; }</style></svg>
+</body>
+</html>

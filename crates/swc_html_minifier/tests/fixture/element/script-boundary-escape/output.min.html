@@ -1,0 +1,26 @@
+<!doctype html><title>Script boundaries</title><body><script>f("<\/SCRIPT><img src=x>","<\/Script>","<\/script >","<\/script/>","<\/SCRIPT>","<\/script x>","<\/script	>","</script\n>","</script\f>")</script>
+<div>breaker</div>
+<script>f("<\/SCRIPT>","<\/script x>",`${a< /script/.test(s)}<\/Script>${g({b:"<\/script/>"})}`)</script>
+<div>breaker</div>
+<script>var x=a< /script/.test(s),y=b>0</script>
+<div>breaker</div>
+<script>var x=a<< /SCRIPT/i.test(s),y=b>0;f(c/d/e,/[<\/script>"'`]/,"<\/script>")</script>
+<div>breaker</div>
+<script>f("\x3c!--<script>"),f("\x3c!--","<SCRIPT >")</script>
+<div>breaker</div>
+<script>f("<!--><script>","<!-- --><script>","<script><!--","<!--<scripts>")</script>
+<div>breaker</div>
+<script>f("<!--"),f("<!-- foo -->"),f("-->"),f("</scripts>","</scrip>","</style>")</script>
+<div>breaker</div>
+<script>f(String.raw`\x3c/script>`,String.raw`<!--`,"<\/SCRIPT>")</script>
+<div>breaker</div>
+<script>f(String.raw`<!--`,   "\x3cscript>");</script>
+<div>breaker</div>
+<script>f(/(?<!-\x2d)a/,/(?<!-\x2d)a/u,/(?<!-\x2d)a/v,"<\/SCRIPT>")</script>
+<div>breaker</div>
+<script>f(/\(?<\x21--a/,/[(?<\x21--]/,/[\]]\\(?<!-\x2d)(?<!-\x2d>)a/,"<\/SCRIPT>")</script>
+<div>breaker</div>
+<script type=module>f("<\/SCRIPT>","<\/script >",a< /script/.test(s),b>0)</script>
+<div>breaker</div>
+<svg><script>f("<\/SCRIPT>","<\/script >")</script></svg>
+<button onclick='f("</script>","</SCRIPT x>")'>button</button>

@@ -7,8 +7,9 @@ use rustc_hash::FxHashMap;
 use serde_json::Value;
 use swc_atoms::{atom, Atom};
 use swc_common::{
-    comments::SingleThreadedComments, sync::Lrc, EqIgnoreSpan, FileName, FilePathMapping, Mark,
-    SourceMap, DUMMY_SP,
+    comments::{Comments, SingleThreadedComments},
+    sync::Lrc,
+    EqIgnoreSpan, FileName, FilePathMapping, Mark, SourceMap, DUMMY_SP,
 };
 use swc_config::regex::CachedRegex;
 use swc_html_ast::*;
@@ -18,11 +19,16 @@ use swc_html_visit::{VisitMut, VisitMutWith};
 
 #[cfg(feature = "default-css-minifier")]
 use crate::option::CssOptions;
-use crate::option::{
-    CollapseWhitespaces, JsOptions, JsParserOptions, JsonOptions, MinifierType, MinifyCssOption,
-    MinifyJsOption, MinifyJsonOption, MinifyOptions, RemoveRedundantAttributes,
+use crate::{
+    boundary::RawTextElement,
+    option::{
+        CollapseWhitespaces, JsOptions, JsParserOptions, JsonOptions, MinifierType,
+        MinifyCssOption, MinifyJsOption, MinifyJsonOption, MinifyOptions,
+        RemoveRedundantAttributes,
+    },
 };
 
+mod boundary;
 pub mod option;
 
 static ALLOW_TO_TRIM_HTML_ATTRIBUTES: &[(&str, &str)] = &[
@@ -1869,8 +1875,61 @@ impl<C: MinifyCss> Minifier<'_, C> {
             },
         );
 
-        let program = program.apply(swc_ecma_transforms_base::fixer::fixer(Some(&comments)));
+        let mut program = program.apply(swc_ecma_transforms_base::fixer::fixer(Some(&comments)));
 
+        options.codegen.minify = true;
+        options.codegen.target = options.parser.target;
+        options.codegen.omit_last_semi = true;
+
+        let comments = options.parser.comments.then_some(comments);
+
+        // The HTML tokenizer does not look for tags in attribute values.
+        if is_attribute {
+            return Self::emit_js(&program, cm, comments.as_ref(), options.codegen);
+        }
+
+        // Emitting consumes comments, so keep them for a possible second pass.
+        let retry_comments = comments.as_ref().and_then(boundary::copy_js_comments);
+        let minified = Self::emit_js(&program, cm.clone(), comments.as_ref(), options.codegen)?;
+
+        if !boundary::has_script_hazard(&minified) {
+            return Some(minified);
+        }
+
+        // Only the code generator can reliably tell strings, templates, regular
+        // expressions and operators apart, so let it do the escaping. This is
+        // not the default because `inline_script` also escapes a standalone
+        // `<!--` or `-->`, which is harmless and would only make the output
+        // longer.
+        if let Some(comments) = &retry_comments {
+            boundary::escape_js_comments(comments, minified.contains("<!--"));
+        }
+
+        swc_ecma_visit::VisitMutWith::visit_mut_with(
+            &mut program,
+            &mut boundary::LookbehindEscaper,
+        );
+
+        let minified = Self::emit_js(
+            &program,
+            cm,
+            retry_comments.as_ref(),
+            options.codegen.with_inline_script(true),
+        )?;
+
+        // Some text can't be escaped without changing the program, for example
+        // the raw text of a tagged template. Keep the original source in this
+        // case, it is safe because it was read from a `script` element.
+        (!boundary::has_script_hazard(&minified)).then_some(minified)
+    }
+
+    /// Prints a program using the provided code generator options.
+    fn emit_js(
+        program: &swc_ecma_ast::Program,
+        cm: Lrc<SourceMap>,
+        comments: Option<&SingleThreadedComments>,
+        cfg: swc_ecma_codegen::Config,
+    ) -> Option<String> {
         let mut buf = Vec::new();
 
         {
@@ -1883,32 +1942,17 @@ impl<C: MinifyCss> Minifier<'_, C> {
 
             wr = Box::new(swc_ecma_codegen::text_writer::omit_trailing_semi(wr));
 
-            options.codegen.minify = true;
-            options.codegen.target = options.parser.target;
-            options.codegen.omit_last_semi = true;
-
             let mut emitter = swc_ecma_codegen::Emitter {
-                cfg: options.codegen,
+                cfg,
                 cm,
-                comments: if options.parser.comments {
-                    Some(&comments)
-                } else {
-                    None
-                },
+                comments: comments.map(|comments| comments as &dyn Comments),
                 wr,
             };
 
-            emitter.emit_program(&program).unwrap();
+            emitter.emit_program(program).unwrap();
         }
 
-        let minified = match String::from_utf8(buf) {
-            // Avoid generating the sequence "</script" in JS code
-            // TODO move it to ecma codegen under the option?
-            Ok(minified) => minified.replace("</script>", "<\\/script>"),
-            _ => return None,
-        };
-
-        Some(minified)
+        String::from_utf8(buf).ok()
     }
 
     fn need_minify_css(&self) -> bool {
@@ -2572,7 +2616,18 @@ impl<C: MinifyCss> VisitMut for Minifier<'_, C> {
                         None => return,
                     };
 
-                n.data = minified.into();
+                // Escape here instead of in the CSS minifier, so custom
+                // minifiers are covered and attribute values are not affected.
+                let element = self
+                    .current_element
+                    .as_ref()
+                    .and_then(|element| RawTextElement::from_tag_name(&element.tag_name));
+
+                n.data = match element {
+                    Some(element) => boundary::escape_css(minified, element),
+                    None => minified,
+                }
+                .into();
             }
             Some(MinifierType::Html) => {
                 let minified = match self.minify_html(

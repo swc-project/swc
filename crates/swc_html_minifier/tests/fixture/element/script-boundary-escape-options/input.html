@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><title>Script boundaries</title></head>
+<body>
+<script><!--
+/*! <script> */ f("a"); //! </script
+--></script>
+<div>breaker</div>
+<script>/*! keep "this" */ f("\x3c/SCRIPT>");</script>
+<div>breaker</div>
+<script>/*! <!-- */ f("\x3cscript>");</script>
+<div>breaker</div>
+<script>f(String.raw`<!--`, /*! <script> */ "a"); /*! </script> */</script>
+<div>breaker</div>
+<script type="text/custom-css">.a::before { content: "\3c/SCRIPT>"; background: url(\3c/script/>) }</script>
+<div>breaker</div>
+<script type="text/custom-css">.a::before { content: "\3c!--\3cscript>\3c/style>" }</script>
+<div>breaker</div>
+<script type="text/custom-css">:root { --x: </**//script >; --y: <!--</**/script >; }</script>
+</body>
+</html>

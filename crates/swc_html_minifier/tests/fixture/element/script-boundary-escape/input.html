@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+<head><title>Script boundaries</title></head>
+<body>
+<script>f("\x3c/SCRIPT><img src=x>", "\x3c/Script>", "\x3c/script >", "\x3c/script/>", "<\/SCRIPT>", "<\/script x>", "\x3c/script\t>", "\x3c/script\n>", "\x3c/script\f>");</script>
+<div>breaker</div>
+<script>f(`\x3c/SCRIPT>`, `<\/script x>`, `${a < /script/.test(s)}\x3c/Script>${g({ b: `\x3c/script/>` })}`);</script>
+<div>breaker</div>
+<script>var x = a < /script/.test(s), y = b > 0;</script>
+<div>breaker</div>
+<script>var x = a << /SCRIPT/i.test(s), y = b > 0; f(c / d / e, /[<\/script>"'`]/, "\x3c/script>");</script>
+<div>breaker</div>
+<script>f("\x3c!--<script>"); f('\x3c!--', `\x3cSCRIPT >`);</script>
+<div>breaker</div>
+<script>f("\x3c!-->\x3cscript>", "\x3c!-- -->\x3cscript>", "\x3cscript>\x3c!--", "\x3c!--\x3cscripts>");</script>
+<div>breaker</div>
+<script>f("<!--"); f("<!-- foo -->"); f("-->"); f("</scripts>", "</scrip>", "</style>");</script>
+<div>breaker</div>
+<script>f(String.raw`\x3c/script>`, String.raw`<!--`, "\x3c/SCRIPT>");</script>
+<div>breaker</div>
+<script>f(String.raw`<!--`,   "\x3cscript>");</script>
+<div>breaker</div>
+<script>f(/(?<!--)a/, /(?<!--)a/u, /(?<!--)a/v, "\x3c/SCRIPT>");</script>
+<div>breaker</div>
+<script>f(/\(?<!--a/, /[(?<!--]/, /[\]]\\(?<!--)(?<!-->)a/, "\x3c/SCRIPT>");</script>
+<div>breaker</div>
+<script type="module">f("\x3c/SCRIPT>", `\x3c/script >`, a < /script/.test(s), b > 0);</script>
+<div>breaker</div>
+<svg><script>f("\x3c/SCRIPT>", `\x3c/script >`);</script></svg>
+<button onclick="f('\x3c/script>', '\x3c/SCRIPT x>')">button</button>
+</body>
+</html>
