@@ -102,87 +102,84 @@ struct ClassState {
     super_class: Option<Ident>,
 }
 
-#[derive(Default)]
-struct PrivateNameFinder {
+enum FindQuery<'a> {
+    AnyPrivateName,
+    PrivateNameIn(&'a FxHashSet<Atom>),
+    YieldOrAwait,
+    Ident(Id),
+    MovedStaticSuper,
+}
+
+struct AstFinder<'a> {
+    query: FindQuery<'a>,
     found: bool,
 }
 
-impl Visit for PrivateNameFinder {
-    noop_visit_type!();
-
-    fn visit_private_name(&mut self, _: &PrivateName) {
-        self.found = true;
-    }
-}
-
-#[derive(Default)]
-struct YieldAwaitFinder {
-    found: bool,
-}
-
-impl Visit for YieldAwaitFinder {
-    noop_visit_type!();
-
-    fn visit_yield_expr(&mut self, _: &YieldExpr) {
-        self.found = true;
-    }
-
-    fn visit_await_expr(&mut self, _: &AwaitExpr) {
-        self.found = true;
-    }
-}
-
-struct InstancePrivateNameFinder<'a> {
-    names: &'a FxHashSet<Atom>,
-    found: bool,
-}
-
-impl Visit for InstancePrivateNameFinder<'_> {
-    noop_visit_type!();
-
-    fn visit_private_name(&mut self, n: &PrivateName) {
-        if self.names.contains(&n.name) {
-            self.found = true;
+impl<'a> AstFinder<'a> {
+    fn new(query: FindQuery<'a>) -> Self {
+        Self {
+            query,
+            found: false,
         }
     }
 }
 
-struct CurrentClassNameFinder {
-    target: Id,
-    found: bool,
-}
-
-impl Visit for CurrentClassNameFinder {
+impl Visit for AstFinder<'_> {
     noop_visit_type!();
 
-    fn visit_ident(&mut self, n: &Ident) {
-        if n.to_id() == self.target {
-            self.found = true;
-        }
-    }
-}
-
-#[derive(Default)]
-struct MovedStaticSuperFinder {
-    found: bool,
-}
-
-impl Visit for MovedStaticSuperFinder {
-    noop_visit_type!();
-
-    fn visit_class(&mut self, _: &Class) {
+    fn visit_class(&mut self, n: &Class) {
         // `super` inside a nested class belongs to that class and should not
         // affect the decision to rewrite the enclosing moved static
         // member.
+        if !matches!(self.query, FindQuery::MovedStaticSuper) {
+            n.visit_children_with(self);
+        }
     }
 
-    fn visit_function(&mut self, _: &Function) {
+    fn visit_function(&mut self, n: &Function) {
         // Regular functions do not share the moved static member's `super`
         // binding and should not trigger the rewrite.
+        if !matches!(self.query, FindQuery::MovedStaticSuper) {
+            n.visit_children_with(self);
+        }
+    }
+
+    fn visit_private_name(&mut self, n: &PrivateName) {
+        match self.query {
+            FindQuery::AnyPrivateName => self.found = true,
+            FindQuery::PrivateNameIn(names) if names.contains(&n.name) => self.found = true,
+            _ => {}
+        }
+    }
+
+    fn visit_yield_expr(&mut self, n: &YieldExpr) {
+        if matches!(self.query, FindQuery::YieldOrAwait) {
+            self.found = true;
+        } else {
+            n.visit_children_with(self);
+        }
+    }
+
+    fn visit_await_expr(&mut self, n: &AwaitExpr) {
+        if matches!(self.query, FindQuery::YieldOrAwait) {
+            self.found = true;
+        } else {
+            n.visit_children_with(self);
+        }
+    }
+
+    fn visit_ident(&mut self, n: &Ident) {
+        if let FindQuery::Ident(ref target) = self.query {
+            if n.to_id() == *target {
+                self.found = true;
+            }
+        }
     }
 
     fn visit_super(&mut self, _: &Super) {
-        self.found = true;
+        if matches!(self.query, FindQuery::MovedStaticSuper) {
+            self.found = true;
+        }
     }
 }
 
@@ -382,7 +379,7 @@ impl DecoratorPass {
     }
 
     fn expr_uses_private_name(&self, expr: &Expr) -> bool {
-        let mut v = PrivateNameFinder::default();
+        let mut v = AstFinder::new(FindQuery::AnyPrivateName);
         expr.visit_with(&mut v);
         v.found
     }
@@ -396,16 +393,13 @@ impl DecoratorPass {
             return false;
         }
 
-        let mut v = InstancePrivateNameFinder {
-            names,
-            found: false,
-        };
+        let mut v = AstFinder::new(FindQuery::PrivateNameIn(names));
         expr.visit_with(&mut v);
         v.found
     }
 
     fn expr_uses_yield_or_await(&self, expr: &Expr) -> bool {
-        let mut v = YieldAwaitFinder::default();
+        let mut v = AstFinder::new(FindQuery::YieldOrAwait);
         expr.visit_with(&mut v);
         v.found
     }
@@ -415,10 +409,7 @@ impl DecoratorPass {
             return false;
         };
 
-        let mut v = CurrentClassNameFinder {
-            target: class_name.to_id(),
-            found: false,
-        };
+        let mut v = AstFinder::new(FindQuery::Ident(class_name.to_id()));
         expr.visit_with(&mut v);
         v.found
     }
@@ -542,16 +533,13 @@ impl DecoratorPass {
             return false;
         }
 
-        let mut v = InstancePrivateNameFinder {
-            names: instance_private_names,
-            found: false,
-        };
+        let mut v = AstFinder::new(FindQuery::PrivateNameIn(instance_private_names));
         expr.visit_with(&mut v);
         v.found
     }
 
     fn expr_uses_super(&self, expr: &Expr) -> bool {
-        let mut v = MovedStaticSuperFinder::default();
+        let mut v = AstFinder::new(FindQuery::MovedStaticSuper);
         expr.visit_with(&mut v);
         v.found
     }
@@ -565,16 +553,13 @@ impl DecoratorPass {
             return false;
         }
 
-        let mut v = InstancePrivateNameFinder {
-            names: instance_private_names,
-            found: false,
-        };
+        let mut v = AstFinder::new(FindQuery::PrivateNameIn(instance_private_names));
         stmts.visit_with(&mut v);
         v.found
     }
 
     fn stmts_use_super(&self, stmts: &[Stmt]) -> bool {
-        let mut v = MovedStaticSuperFinder::default();
+        let mut v = AstFinder::new(FindQuery::MovedStaticSuper);
         stmts.visit_with(&mut v);
         v.found
     }
@@ -588,16 +573,13 @@ impl DecoratorPass {
             return false;
         }
 
-        let mut v = InstancePrivateNameFinder {
-            names: instance_private_names,
-            found: false,
-        };
+        let mut v = AstFinder::new(FindQuery::PrivateNameIn(instance_private_names));
         function.visit_with(&mut v);
         v.found
     }
 
     fn function_uses_super(&self, function: &Function) -> bool {
-        let mut v = MovedStaticSuperFinder::default();
+        let mut v = AstFinder::new(FindQuery::MovedStaticSuper);
         function.params.visit_with(&mut v);
         function.body.visit_with(&mut v);
         v.found
