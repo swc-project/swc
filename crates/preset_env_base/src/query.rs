@@ -60,10 +60,7 @@ type InternalQueryResult = Result<(Arc<Versions>, bool), Error>;
 
 impl Query {
     fn exec(&self) -> InternalQueryResult {
-        fn query<T>(s: &[T]) -> InternalQueryResult
-        where
-            T: AsRef<str>,
-        {
+        fn query(s: Vec<String>) -> InternalQueryResult {
             let distribs = browserslist::resolve(
                 s,
                 &browserslist::Opts {
@@ -71,13 +68,7 @@ impl Query {
                     ignore_unknown_versions: true,
                     ..Default::default()
                 },
-            )
-            .with_context(|| {
-                format!(
-                    "failed to resolve browserslist query: {:?}",
-                    s.iter().map(|v| v.as_ref()).collect::<Vec<_>>()
-                )
-            })?;
+            )?;
 
             // Track if the browserslist query returned empty (unknown version).
             // When this happens, we should treat it as a recent browser version
@@ -97,16 +88,23 @@ impl Query {
             return Ok(v.clone());
         }
 
-        let result = match *self {
-            Query::Single(ref s) => {
+        let result = match self {
+            Query::Single(s) => {
                 if s.is_empty() {
-                    query(&["defaults"])
+                    query(vec!["defaults".to_owned()])
                 } else {
-                    query(&[s])
+                    query(vec![s.clone()])
                 }
             }
-            Query::Multiple(ref s) => query(s),
+            Query::Multiple(s) => query(s.clone()),
         }
+        .with_context(|| match self {
+            Query::Single(s) if s.is_empty() => {
+                "failed to resolve browserslist query: [\"defaults\"]".to_owned()
+            }
+            Query::Single(s) => format!("failed to resolve browserslist query: [{s:?}]"),
+            Query::Multiple(s) => format!("failed to resolve browserslist query: {s:?}"),
+        })
         .context("failed to execute query")?;
 
         CACHE.insert(self.clone(), result.clone());
