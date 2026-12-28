@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use inflector::Inflector;
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use swc_atoms::Atom;
 use swc_common::{errors::HANDLER, sync::Lrc, FileName, SourceMap};
@@ -57,17 +57,14 @@ impl Config {
 #[derive(Clone)]
 pub(super) struct BuiltConfig {
     #[allow(dead_code)]
-    pub globals: HashMap<String, Box<Expr>>,
+    pub globals: FxHashMap<String, Box<Expr>>,
     pub config: util::Config,
 }
 
 impl BuiltConfig {
     pub fn global_name(&self, src: &str) -> Atom {
-        if !src.contains('/') {
-            return src.to_camel_case().into();
-        }
-
-        src.split('/').next_back().unwrap().to_camel_case().into()
+        let segment = src.rsplit('/').next().unwrap();
+        to_camel_case(segment).into()
     }
 
     pub fn determine_export_name(&self, filename: Lrc<FileName>) -> Ident {
@@ -85,6 +82,62 @@ impl BuiltConfig {
                 quote_ident!(s).into()
             }
             _ => unimplemented!("determine_export_name({:?})", filename),
+        }
+    }
+}
+
+/// Converts a module name segment to camelCase, matching
+/// `Inflector::to_camel_case`.
+fn to_camel_case(src: &str) -> String {
+    let mut new_word = false;
+    let mut last_char = ' ';
+    let mut found_real_char = false;
+    let mut result = String::with_capacity(src.len());
+    for character in src.chars() {
+        if !character.is_alphanumeric() {
+            if found_real_char {
+                new_word = true;
+            }
+        } else if character.is_numeric() {
+            found_real_char = true;
+            new_word = true;
+            result.push(character);
+        } else if new_word || (last_char.is_lowercase() && character.is_uppercase()) {
+            found_real_char = true;
+            new_word = false;
+            result.push(character.to_ascii_uppercase());
+        } else {
+            found_real_char = true;
+            last_char = character;
+            result.push(character.to_ascii_lowercase());
+        }
+    }
+    result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::to_camel_case;
+
+    #[test]
+    fn camel_case_conversions() {
+        for (input, expected) in [
+            ("fooBar", "fooBar"),
+            ("FOO_BAR", "fooBar"),
+            ("Foo Bar", "fooBar"),
+            ("foo_bar", "fooBar"),
+            ("Foo bar", "fooBar"),
+            ("foo-bar", "fooBar"),
+            ("FooBar", "fooBar"),
+            ("FooBar3", "fooBar3"),
+            ("Foo-Bar", "fooBar"),
+            ("foo.bar", "fooBar"),
+            ("---foo---bar---", "fooBar"),
+            ("123foo", "123Foo"),
+            ("fooBAR", "fooBAR"),
+            ("", ""),
+        ] {
+            assert_eq!(to_camel_case(input), expected, "input: {input:?}");
         }
     }
 }

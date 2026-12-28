@@ -16,7 +16,6 @@ bench = false
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(swc_ast_unknown)'] }
 
 [dependencies]
-Inflector  = { workspace = true, default-features = false }
 anyhow     = { workspace = true, default-features = false }
 bitflags   = { workspace = true, default-features = false }
 indexmap   = { workspace = true, default-features = false }
