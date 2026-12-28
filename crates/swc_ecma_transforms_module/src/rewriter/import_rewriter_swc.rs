@@ -3,7 +3,7 @@ use std::sync::Arc;
 use anyhow::Context;
 use swc_common::FileName;
 use swc_ecma_ast::*;
-use swc_ecma_visit::{visit_mut_pass, VisitMut, VisitMutWith};
+use swc_ecma_visit::{noop_visit_mut_type, visit_mut_pass, VisitMut, VisitMutWith};
 
 use crate::{path::ImportResolver, wtf8::wtf8_to_cow_str};
 
@@ -18,6 +18,8 @@ struct Rewriter {
 }
 
 impl VisitMut for Rewriter {
+    noop_visit_mut_type!();
+
     fn visit_mut_call_expr(&mut self, e: &mut CallExpr) {
         e.visit_mut_children_with(self);
 

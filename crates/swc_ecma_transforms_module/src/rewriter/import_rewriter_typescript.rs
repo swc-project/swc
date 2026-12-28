@@ -4,7 +4,7 @@ use swc_atoms::{Atom, Wtf8Atom};
 use swc_common::{util::take::Take, DUMMY_SP};
 use swc_ecma_ast::*;
 use swc_ecma_transforms_base::helper;
-use swc_ecma_visit::{visit_mut_pass, VisitMut, VisitMutWith};
+use swc_ecma_visit::{noop_visit_mut_type, visit_mut_pass, VisitMut, VisitMutWith};
 
 /// This is the implementation of rewriteRelativeImportExtensions in TypeScript
 ///
@@ -20,6 +20,8 @@ struct Rewriter {
 }
 
 impl VisitMut for Rewriter {
+    noop_visit_mut_type!();
+
     fn visit_mut_call_expr(&mut self, e: &mut CallExpr) {
         e.visit_mut_children_with(self);
 

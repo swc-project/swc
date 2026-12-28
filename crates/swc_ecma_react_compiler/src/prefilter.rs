@@ -4,7 +4,7 @@
 // LICENSE file in the root directory of this source tree.
 
 use swc_ecma_ast as swc;
-use swc_ecma_visit::{Visit, VisitWith};
+use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
 use crate::stack::with_expression_stack;
 
@@ -20,6 +20,8 @@ struct ResourceManagementVisitor {
 }
 
 impl Visit for ResourceManagementVisitor {
+    noop_visit_type!();
+
     fn visit_expr(&mut self, expr: &swc::Expr) {
         if self.found {
             return;

@@ -14,7 +14,7 @@ use swc_ecma_utils::{
     ExprFactory, RefRewriter, StmtLikeInjector,
 };
 use swc_ecma_visit::{
-    noop_visit_mut_type, visit_mut_pass, Visit, VisitMut, VisitMutWith, VisitWith,
+    noop_visit_mut_type, noop_visit_type, visit_mut_pass, Visit, VisitMut, VisitMutWith, VisitWith,
 };
 
 use crate::{
@@ -1084,6 +1084,8 @@ impl AwaitBindingCollector {
 }
 
 impl Visit for AwaitBindingCollector {
+    noop_visit_type!();
+
     fn visit_binding_ident(&mut self, node: &BindingIdent) {
         self.record_binding_ident(&node.id);
         node.visit_children_with(self);

@@ -6,7 +6,7 @@ use rustc_hash::FxBuildHasher;
 use swc_atoms::atom;
 use swc_common::DUMMY_SP;
 use swc_ecma_ast::*;
-use swc_ecma_visit::VisitMut;
+use swc_ecma_visit::{noop_visit_mut_type, VisitMut};
 
 use super::data;
 
@@ -75,6 +75,8 @@ impl Entry {
 }
 
 impl VisitMut for Entry {
+    noop_visit_mut_type!();
+
     fn visit_mut_import_decl(&mut self, i: &mut ImportDecl) {
         let remove = i.specifiers.is_empty() && self.add(&i.src.value.to_string_lossy());
 

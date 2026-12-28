@@ -9,7 +9,7 @@ use swc_common::{
 use swc_ecma_ast::*;
 use swc_ecma_transforms_base::helper;
 use swc_ecma_utils::{quote_ident, ExprFactory};
-use swc_ecma_visit::{VisitMut, VisitMutWith};
+use swc_ecma_visit::{noop_visit_mut_type, VisitMut, VisitMutWith};
 
 use super::EnumKind;
 
@@ -17,6 +17,8 @@ use super::EnumKind;
 pub(super) struct ParamMetadata;
 
 impl VisitMut for ParamMetadata {
+    noop_visit_mut_type!();
+
     fn visit_mut_class(&mut self, cls: &mut Class) {
         cls.visit_mut_children_with(self);
 
@@ -137,6 +139,8 @@ pub(super) struct Metadata<'a> {
 }
 
 impl VisitMut for Metadata<'_> {
+    noop_visit_mut_type!();
+
     fn visit_mut_class(&mut self, c: &mut Class) {
         c.visit_mut_children_with(self);
 
