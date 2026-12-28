@@ -31,10 +31,12 @@ pub(super) fn lower(source: SourceModule) -> SystemModule {
     } = source;
     let default_value_exports = collect_default_value_exports(&body);
     let mut exports = collect_local_exports(local_export_entries);
-    exports.announced.extend(default_value_exports);
-    exports
-        .announced
-        .sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    for default_export in default_value_exports {
+        let pos = exports
+            .announced
+            .partition_point(|export| export.name < default_export.name);
+        exports.announced.insert(pos, default_export);
+    }
     let mut module = SystemModule::new(exports.clone());
 
     lower_dependencies(&mut module, &mut exports, requested_modules);
