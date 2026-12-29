@@ -12,7 +12,7 @@
 use indexmap::IndexMap;
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use swc_ecma_ast::*;
-use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
+use swc_ecma_visit::{Visit, VisitWith};
 
 use crate::SourceType;
 
@@ -975,8 +975,10 @@ impl SemanticBuilder {
 }
 
 impl Visit for SemanticBuilder {
-    noop_visit_type!();
-
+    // Do not add `noop_visit_type!()` here: React Compiler's lowering and
+    // binding-rename passes rely on identifier references inside TypeScript
+    // type positions (such as `typeof x`, `as typeof x`, and type arguments)
+    // being recorded in `ref_node_id_to_binding`, matching Babel.
     fn visit_program(&mut self, program: &Program) {
         let span = match program {
             Program::Module(module) => module.span,
@@ -1257,6 +1259,8 @@ impl Visit for SemanticBuilder {
         decl.module_ref.visit_with(self);
     }
 
+    fn visit_ts_type_alias_decl(&mut self, _decl: &TsTypeAliasDecl) {}
+
     fn visit_ts_enum_decl(&mut self, decl: &TsEnumDecl) {
         self.declare_symbol(decl.id.span, decl.id.sym.to_string(), SymbolFlags::Enum);
         for member in &decl.members {
@@ -1302,6 +1306,11 @@ impl Visit for SemanticBuilder {
         );
         decl.body.visit_with(self);
         self.pop_scope();
+    }
+
+    fn visit_ts_interface_decl(&mut self, _decl: &TsInterfaceDecl) {
+        // Type-only declaration; do not traverse children to avoid recording
+        // type references as value references.
     }
 
     fn visit_ident(&mut self, ident: &Ident) {
