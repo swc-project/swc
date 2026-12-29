@@ -35,7 +35,7 @@ body:
   - type: input
     id: repro-link
     validations:
-      required: true
+      required: false
     attributes:
       label: Link to the code that reproduces this issue
       description: "You can use [swc playground](https://play.swc.rs/) to create a reproduction link, then paste the link here."
