@@ -88,47 +88,39 @@ impl BuiltConfig {
 
 /// Converts a module name segment to camelCase.
 fn to_camel_case(segment: &str) -> String {
-    #[derive(Clone, Copy)]
-    enum State {
-        /// Before any alphanumeric character has been emitted.
-        Leading,
-        /// Immediately after a separator or digit once output has started.
-        NextWord,
-        /// Inside a word; tracks whether the previous character was lowercase.
-        InWord { prev_lower: bool },
-    }
-
-    let mut state = State::Leading;
     let mut out = String::with_capacity(segment.len());
+    let mut first_word = true;
+    let mut word_start = true;
+    let mut prev: Option<char> = None;
 
     for ch in segment.chars() {
         if !ch.is_alphanumeric() {
-            if !matches!(state, State::Leading) {
-                state = State::NextWord;
+            if prev.is_some() {
+                word_start = true;
             }
+            prev = None;
             continue;
         }
-
-        if ch.is_numeric() {
-            out.push(ch);
-            state = State::NextWord;
-            continue;
+        if let Some(p) = prev {
+            let boundary = (p.is_lowercase() && ch.is_uppercase())
+                || (p.is_alphabetic() && ch.is_numeric())
+                || (p.is_numeric() && ch.is_alphabetic());
+            if boundary {
+                word_start = true;
+            }
         }
-
-        let capitalize = match state {
-            State::Leading => false,
-            State::NextWord => true,
-            State::InWord { prev_lower } => prev_lower && ch.is_uppercase(),
-        };
-
-        if capitalize {
-            out.push(ch.to_ascii_uppercase());
+        if word_start {
+            if first_word {
+                out.extend(ch.to_lowercase());
+                first_word = false;
+            } else {
+                out.extend(ch.to_uppercase());
+            }
+            word_start = false;
         } else {
-            out.push(ch.to_ascii_lowercase());
+            out.extend(ch.to_lowercase());
         }
-        state = State::InWord {
-            prev_lower: ch.is_lowercase(),
-        };
+        prev = Some(ch);
     }
 
     out
