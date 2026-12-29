@@ -9,10 +9,8 @@
 //! and references from an SWC AST. It only collects information needed by the
 //! React Compiler.
 
-use std::collections::HashMap;
-
 use indexmap::IndexMap;
-use rustc_hash::{FxBuildHasher, FxHashMap};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use swc_ecma_ast::*;
 use swc_ecma_visit::{Visit, VisitWith};
 
@@ -221,7 +219,7 @@ pub struct ScopeData {
     pub parent_id: Option<ScopeId>,
     pub span: swc_common::Span,
     pub flags: ScopeFlags,
-    pub bindings: HashMap<String, SymbolId>,
+    pub bindings: FxHashMap<String, SymbolId>,
 }
 
 /// Scoping information: symbol table + scope tree + references.
@@ -342,7 +340,7 @@ impl Scoping {
             parent_id,
             span,
             flags,
-            bindings: HashMap::new(),
+            bindings: FxHashMap::default(),
         });
         id
     }
@@ -370,9 +368,9 @@ pub struct SemanticBuilder {
     /// Stack of scope IDs.
     scope_stack: Vec<ScopeId>,
     /// Declarations to skip when resolving references (binding sites).
-    declaration_starts: std::collections::HashSet<u32>,
+    declaration_starts: FxHashSet<u32>,
     /// Re-declaration sites that should resolve to an existing binding.
-    redeclaration_bindings: HashMap<u32, SymbolId>,
+    redeclaration_bindings: FxHashMap<u32, SymbolId>,
     /// Flat list of unresolved references: (name, `reference_id`).
     unresolved_references: Vec<(String, ReferenceId)>,
 }
@@ -391,8 +389,8 @@ impl SemanticBuilder {
             source_type,
             current_scope_id: root_scope,
             scope_stack: vec![root_scope],
-            declaration_starts: std::collections::HashSet::new(),
-            redeclaration_bindings: HashMap::new(),
+            declaration_starts: FxHashSet::default(),
+            redeclaration_bindings: FxHashMap::default(),
             unresolved_references: Vec::new(),
         }
     }
@@ -1401,7 +1399,7 @@ impl SemanticBuilder {
         let mut node_id_to_scope: FxHashMap<u32, OutScopeId> = FxHashMap::default();
         let mut ref_node_id_to_binding: FxIndexMap<u32, BindingId> = FxIndexMap::default();
 
-        let mut symbol_to_binding: HashMap<SymbolId, BindingId> = HashMap::new();
+        let mut symbol_to_binding: FxHashMap<SymbolId, BindingId> = FxHashMap::default();
 
         // First pass: Create all bindings from symbols
         for symbol_id in self.scoping.symbol_ids() {
@@ -1438,7 +1436,7 @@ impl SemanticBuilder {
         // Parameter scopes are internal resolution environments. They must not
         // overwrite BindingData.scope or appear as scope-creating AST nodes in
         // the React Compiler ScopeInfo.
-        let mut scope_to_out_scope: HashMap<ScopeId, OutScopeId> = HashMap::new();
+        let mut scope_to_out_scope: FxHashMap<ScopeId, OutScopeId> = FxHashMap::default();
         for scope_id in self.scoping.scope_descendants_from_root() {
             if self.scoping.scope_flags(scope_id).is_parameter() {
                 continue;
@@ -1565,7 +1563,7 @@ impl SemanticBuilder {
 
 fn output_parent_scope(
     scoping: &Scoping,
-    scope_to_out_scope: &HashMap<ScopeId, react_compiler_ast::scope::ScopeId>,
+    scope_to_out_scope: &FxHashMap<ScopeId, react_compiler_ast::scope::ScopeId>,
     scope_id: ScopeId,
 ) -> Option<react_compiler_ast::scope::ScopeId> {
     let mut parent_id = scoping.scope_parent_id(scope_id);
@@ -1580,7 +1578,7 @@ fn output_parent_scope(
 
 fn output_scope_for_internal_scope(
     scoping: &Scoping,
-    scope_to_out_scope: &HashMap<ScopeId, react_compiler_ast::scope::ScopeId>,
+    scope_to_out_scope: &FxHashMap<ScopeId, react_compiler_ast::scope::ScopeId>,
     mut scope_id: ScopeId,
 ) -> react_compiler_ast::scope::ScopeId {
     loop {
@@ -1597,10 +1595,10 @@ fn output_scope_for_internal_scope(
 /// Build a map from import specifier span start to its import data.
 fn build_import_map(
     program: &Program,
-) -> HashMap<u32, react_compiler_ast::scope::ImportBindingData> {
+) -> FxHashMap<u32, react_compiler_ast::scope::ImportBindingData> {
     use react_compiler_ast::scope::{ImportBindingData, ImportBindingKind};
 
-    let mut map = HashMap::new();
+    let mut map = FxHashMap::default();
     let items = match program {
         Program::Module(m) => &m.body,
         Program::Script(_) => return map,

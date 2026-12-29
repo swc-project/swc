@@ -47,118 +47,65 @@ pub struct SuperFieldAccessFolder<'a> {
     pub in_pat: bool,
 }
 
-macro_rules! mark_nested {
-    ($name:ident, $T:tt) => {
-        fn $name(&mut self, n: &mut $T) {
-            // injected `_define_property` should be handled like method
-            if self.folding_constructor && !self.in_injected_define_property_call {
-                let old = self.in_nested_scope;
-                self.in_nested_scope = true;
-                n.visit_mut_children_with(self);
-                self.in_nested_scope = old;
-            } else {
-                n.visit_mut_children_with(self)
-            }
+impl<'a> SuperFieldAccessFolder<'a> {
+    #[inline]
+    fn as_visitor<'b>(&'b mut self, skip_nested: bool) -> SuperFieldAccessVisitor<'a, 'b> {
+        SuperFieldAccessVisitor {
+            folder: self,
+            skip_nested,
         }
-    };
+    }
 }
 
 impl VisitMut for SuperFieldAccessFolder<'_> {
     noop_visit_mut_type!();
 
-    // mark_nested!(fold_function, Function);
-    mark_nested!(visit_mut_class, Class);
+    fn visit_mut_program(&mut self, n: &mut Program) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
 
-    visit_mut_only_key!();
+    fn visit_mut_module(&mut self, n: &mut Module) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
+
+    fn visit_mut_script(&mut self, n: &mut Script) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
+
+    fn visit_mut_module_item(&mut self, n: &mut ModuleItem) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
+
+    fn visit_mut_stmt(&mut self, n: &mut Stmt) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
+
+    fn visit_mut_block_stmt(&mut self, n: &mut BlockStmt) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
 
     fn visit_mut_expr(&mut self, n: &mut Expr) {
-        match n {
-            Expr::This(ThisExpr { span }) if self.in_nested_scope => {
-                *n = quote_ident!(
-                    SyntaxContext::empty().apply_mark(
-                        *self
-                            .this_alias_mark
-                            .get_or_insert_with(|| Mark::fresh(Mark::root()))
-                    ),
-                    *span,
-                    "_this"
-                )
-                .into();
-            }
-            // We pretend method folding mode for while folding injected
-            // `_define_property` calls.
-            Expr::Call(CallExpr {
-                callee: Callee::Expr(expr),
-                ..
-            }) if expr.is_ident_ref_to("_define_property") => {
-                let old = self.in_injected_define_property_call;
-                self.in_injected_define_property_call = true;
-                n.visit_mut_children_with(self);
-                self.in_injected_define_property_call = old;
-            }
-            Expr::SuperProp(..) => {
-                self.visit_mut_super_member_get(n);
-            }
-            Expr::Update(UpdateExpr { arg, .. }) if arg.is_super_prop() => {
-                if let Expr::SuperProp(SuperPropExpr {
-                    obj: Super {
-                        span: super_token, ..
-                    },
-                    prop,
-                    ..
-                }) = &**arg
-                {
-                    *arg = self.super_to_update_call(*super_token, prop.clone()).into();
-                }
-            }
-            Expr::Assign(AssignExpr {
-                ref left,
-                op: op!("="),
-                right,
-                ..
-            }) if is_assign_to_super_prop(left) => {
-                right.visit_mut_with(self);
-                self.visit_mut_super_member_set(n)
-            }
-            Expr::Assign(AssignExpr { left, right, .. }) if is_assign_to_super_prop(left) => {
-                right.visit_mut_with(self);
-                self.visit_mut_super_member_update(n);
-            }
-            Expr::Call(CallExpr {
-                callee: Callee::Expr(callee_expr),
-                args,
-                ..
-            }) if callee_expr.is_super_prop() => {
-                args.visit_mut_children_with(self);
-
-                self.visit_mut_super_member_call(n);
-            }
-            _ => {
-                n.visit_mut_children_with(self);
-            }
-        }
+        n.visit_mut_with(&mut self.as_visitor(false));
     }
 
     fn visit_mut_pat(&mut self, n: &mut Pat) {
-        let in_pat = self.in_pat;
-        self.in_pat = true;
-        n.visit_mut_children_with(self);
-        self.in_pat = in_pat;
+        n.visit_mut_with(&mut self.as_visitor(false));
     }
 
     fn visit_mut_function(&mut self, n: &mut Function) {
-        if self.folding_constructor {
-            return;
-        }
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
 
-        if self.folding_constructor && !self.in_injected_define_property_call {
-            let old = self.in_nested_scope;
-            self.in_nested_scope = true;
-            n.visit_mut_children_with(self);
-            self.in_nested_scope = old;
-        } else {
-            n.visit_mut_children_with(self);
-        }
+    fn visit_mut_class(&mut self, n: &mut Class) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
+
+    fn visit_mut_class_member(&mut self, n: &mut ClassMember) {
+        n.visit_mut_with(&mut self.as_visitor(false));
+    }
+
+    fn visit_mut_class_method(&mut self, n: &mut ClassMethod) {
+        n.visit_mut_with(&mut self.as_visitor(false));
     }
 }
 
@@ -166,34 +113,49 @@ impl VisitMut for SuperFieldAccessFolder<'_> {
 /// nested home-object scopes.
 pub fn rewrite_super_in_moved_static_member(function: &mut Function, class_name: &Ident) {
     let no_super_class = None;
-    let mut folder = MovedStaticSuperFieldAccessFolder {
-        folder: SuperFieldAccessFolder {
-            class_name,
-            constructor_this_mark: None,
-            is_static: true,
-            folding_constructor: false,
-            in_injected_define_property_call: false,
-            in_nested_scope: false,
-            this_alias_mark: None,
-            constant_super: false,
-            super_class: &no_super_class,
-            in_pat: false,
-        },
+    let mut folder = SuperFieldAccessFolder {
+        class_name,
+        constructor_this_mark: None,
+        is_static: true,
+        folding_constructor: false,
+        in_injected_define_property_call: false,
+        in_nested_scope: false,
+        this_alias_mark: None,
+        constant_super: false,
+        super_class: &no_super_class,
+        in_pat: false,
     };
+    let mut visitor = folder.as_visitor(true);
 
-    function.params.visit_mut_with(&mut folder);
-    function.body.visit_mut_with(&mut folder);
+    function.params.visit_mut_with(&mut visitor);
+    function.body.visit_mut_with(&mut visitor);
 }
 
-struct MovedStaticSuperFieldAccessFolder<'a> {
-    folder: SuperFieldAccessFolder<'a>,
+struct SuperFieldAccessVisitor<'a, 'b> {
+    folder: &'b mut SuperFieldAccessFolder<'a>,
+    skip_nested: bool,
 }
 
-impl VisitMut for MovedStaticSuperFieldAccessFolder<'_> {
+impl VisitMut for SuperFieldAccessVisitor<'_, '_> {
     noop_visit_mut_type!();
 
-    fn visit_mut_class(&mut self, _: &mut Class) {
-        // `super` inside a nested class belongs to that class.
+    visit_mut_only_key!();
+
+    fn visit_mut_class(&mut self, n: &mut Class) {
+        if self.skip_nested {
+            // `super` inside a nested class belongs to that class.
+            return;
+        }
+
+        // injected `_define_property` should be handled like method
+        if self.folder.folding_constructor && !self.folder.in_injected_define_property_call {
+            let old = self.folder.in_nested_scope;
+            self.folder.in_nested_scope = true;
+            n.visit_mut_children_with(self);
+            self.folder.in_nested_scope = old;
+        } else {
+            n.visit_mut_children_with(self);
+        }
     }
 
     fn visit_mut_expr(&mut self, n: &mut Expr) {
@@ -211,6 +173,8 @@ impl VisitMut for MovedStaticSuperFieldAccessFolder<'_> {
                 )
                 .into();
             }
+            // We pretend method folding mode while folding injected
+            // `_define_property` calls.
             Expr::Call(CallExpr {
                 callee: Callee::Expr(expr),
                 ..
@@ -277,9 +241,12 @@ impl VisitMut for MovedStaticSuperFieldAccessFolder<'_> {
         }
     }
 
-    fn visit_mut_function(&mut self, _: &mut Function) {
-        // Nested regular functions have their own `super` binding rules and
-        // should not be rewritten against the moved static member.
+    fn visit_mut_function(&mut self, n: &mut Function) {
+        if self.skip_nested || self.folder.folding_constructor {
+            return;
+        }
+
+        n.visit_mut_children_with(self);
     }
 
     fn visit_mut_pat(&mut self, n: &mut Pat) {
@@ -387,33 +354,6 @@ impl SuperFieldAccessFolder<'_> {
         }) = n
         {
             *n = self.super_to_set_call(*super_token, prop.take(), *op, right.take());
-        }
-    }
-
-    /// # In
-    /// ```js
-    /// super.foo
-    /// ```
-    /// # out
-    /// ```js
-    /// _get(_get_prototype_of(Clazz.prototype), 'foo', this)
-    /// ```
-    fn visit_mut_super_member_get(&mut self, n: &mut Expr) {
-        if let Expr::SuperProp(SuperPropExpr {
-            obj: Super { span: super_token },
-            prop,
-            ..
-        }) = n
-        {
-            let super_token = *super_token;
-            prop.visit_mut_children_with(self);
-
-            let prop = prop.take();
-            *n = if self.in_pat {
-                self.super_to_update_call(super_token, prop).into()
-            } else {
-                *self.super_to_get_call(super_token, prop)
-            };
         }
     }
 

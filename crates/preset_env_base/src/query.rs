@@ -60,10 +60,7 @@ type InternalQueryResult = Result<(Arc<Versions>, bool), Error>;
 
 impl Query {
     fn exec(&self) -> InternalQueryResult {
-        fn query<T>(s: &[T]) -> InternalQueryResult
-        where
-            T: AsRef<str>,
-        {
+        fn query(s: &[String]) -> InternalQueryResult {
             let distribs = browserslist::resolve(
                 s,
                 &browserslist::Opts {
@@ -72,12 +69,7 @@ impl Query {
                     ..Default::default()
                 },
             )
-            .with_context(|| {
-                format!(
-                    "failed to resolve browserslist query: {:?}",
-                    s.iter().map(|v| v.as_ref()).collect::<Vec<_>>()
-                )
-            })?;
+            .with_context(|| format!("failed to resolve browserslist query: {s:?}"))?;
 
             // Track if the browserslist query returned empty (unknown version).
             // When this happens, we should treat it as a recent browser version
@@ -92,20 +84,21 @@ impl Query {
 
         static CACHE: Lazy<DashMap<Query, (Arc<Versions>, bool), FxBuildHasher>> =
             Lazy::new(Default::default);
+        static DEFAULTS: Lazy<[String; 1]> = Lazy::new(|| ["defaults".to_owned()]);
 
         if let Some(v) = CACHE.get(self) {
             return Ok(v.clone());
         }
 
-        let result = match *self {
-            Query::Single(ref s) => {
+        let result = match self {
+            Query::Single(s) => {
                 if s.is_empty() {
-                    query(&["defaults"])
+                    query(DEFAULTS.as_slice())
                 } else {
-                    query(&[s])
+                    query(std::slice::from_ref(s))
                 }
             }
-            Query::Multiple(ref s) => query(s),
+            Query::Multiple(s) => query(s),
         }
         .context("failed to execute query")?;
 

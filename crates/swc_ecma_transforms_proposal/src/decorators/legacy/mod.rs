@@ -7,7 +7,9 @@ use swc_common::{util::take::Take, BytePos, DUMMY_SP};
 use swc_ecma_ast::*;
 use swc_ecma_transforms_base::helper;
 use swc_ecma_utils::{private_ident, prop_name_to_expr_value, quote_ident, ExprFactory, StmtLike};
-use swc_ecma_visit::{Visit, VisitMut, VisitMutWith, VisitWith};
+use swc_ecma_visit::{
+    noop_visit_mut_type, noop_visit_type, Visit, VisitMut, VisitMutWith, VisitWith,
+};
 
 use self::metadata::{Metadata, ParamMetadata};
 use super::contains_decorator;
@@ -217,6 +219,8 @@ impl TscDecorator {
 }
 
 impl Visit for TscDecorator {
+    noop_visit_type!();
+
     fn visit_ts_enum_decl(&mut self, e: &TsEnumDecl) {
         let enum_kind = e
             .members
@@ -262,6 +266,8 @@ impl Visit for TscDecorator {
 }
 
 impl VisitMut for TscDecorator {
+    noop_visit_mut_type!();
+
     fn visit_mut_class(&mut self, n: &mut Class) {
         let appended_private = self.appended_private_access_exprs.take();
 

@@ -12,7 +12,8 @@ use swc_ecma_utils::{
     private_ident, prop_name_to_expr, prop_name_to_expr_value, quote_ident, quote_str, ExprFactory,
 };
 use swc_ecma_visit::{
-    fold_pass, noop_fold_type, visit_mut_pass, Fold, FoldWith, Visit, VisitMutWith, VisitWith,
+    fold_pass, noop_fold_type, noop_visit_type, visit_mut_pass, Fold, FoldWith, Visit,
+    VisitMutWith, VisitWith,
 };
 
 mod legacy;
@@ -670,6 +671,8 @@ struct DecoratorFinder {
     found: bool,
 }
 impl Visit for DecoratorFinder {
+    noop_visit_type!();
+
     fn visit_decorator(&mut self, _: &Decorator) {
         self.found = true
     }

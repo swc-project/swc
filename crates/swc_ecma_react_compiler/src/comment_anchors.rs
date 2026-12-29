@@ -38,7 +38,7 @@ use rustc_hash::FxHashSet;
 use swc_common::{BytePos, Span, DUMMY_SP};
 use swc_ecma_ast as swc;
 use swc_ecma_ast::Program;
-use swc_ecma_visit::{Visit, VisitMut, VisitMutWith, VisitWith};
+use swc_ecma_visit::{noop_visit_type, Visit, VisitMut, VisitMutWith, VisitWith};
 
 /// Make sure that comments at the start of a compiled expression are emitted
 /// on the expression. See the module documentation.
@@ -70,6 +70,8 @@ impl AnchorCollector {
 }
 
 impl Visit for AnchorCollector {
+    noop_visit_type!();
+
     fn visit_jsx_element(&mut self, node: &swc::JSXElement) {
         self.add(node.span);
         node.visit_children_with(self);

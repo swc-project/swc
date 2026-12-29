@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use inflector::Inflector;
+use rustc_hash::FxHashMap;
 use serde::{Deserialize, Serialize};
 use swc_atoms::Atom;
 use swc_common::{errors::HANDLER, sync::Lrc, FileName, SourceMap};
@@ -57,7 +58,7 @@ impl Config {
 #[derive(Clone)]
 pub(super) struct BuiltConfig {
     #[allow(dead_code)]
-    pub globals: HashMap<String, Box<Expr>>,
+    pub globals: FxHashMap<String, Box<Expr>>,
     pub config: util::Config,
 }
 

@@ -1237,6 +1237,8 @@ impl LabelAnalyzer {
 }
 
 impl VisitMut for LabelAnalyzer {
+    noop_visit_mut_type!();
+
     fn visit_mut_function(&mut self, _: &mut Function) {}
 
     fn visit_mut_class(&mut self, _: &mut Class) {}

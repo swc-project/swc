@@ -26,7 +26,7 @@ use self::{
         dup_private_method, visit_private_accesses, BrandCheckHandler, Private, PrivateKind,
         PrivateRecord,
     },
-    this_in_static::{NewTargetInProp, ThisInStaticFolder},
+    this_in_static::{PropExprFolder, PropExprRewrite},
     used_name::UsedNameCollector,
 };
 use crate::temporary_vars::{visit_arrow_body, visit_mut_temp_scopes, ScopedVisitor, TempScope};
@@ -795,7 +795,9 @@ impl ClassProperties {
 
                     let mut value = prop.value.unwrap_or_else(|| Expr::undefined(prop_span));
 
-                    value.visit_mut_with(&mut NewTargetInProp);
+                    value.visit_mut_with(&mut PropExprFolder {
+                        rewrite: PropExprRewrite::NewTarget,
+                    });
 
                     vars.extend(visit_private_accesses(
                         &mut value,
@@ -844,8 +846,8 @@ impl ClassProperties {
                             super_class: &super_ident,
                             in_pat: false,
                         });
-                        value.visit_mut_with(&mut ThisInStaticFolder {
-                            ident: class_ident.clone(),
+                        value.visit_mut_with(&mut PropExprFolder {
+                            rewrite: PropExprRewrite::ThisInStatic(class_ident.clone()),
                         });
                     }
 
@@ -871,7 +873,9 @@ impl ClassProperties {
                     );
 
                     if let Some(value) = &mut prop.value {
-                        value.visit_mut_with(&mut NewTargetInProp);
+                        value.visit_mut_with(&mut PropExprFolder {
+                            rewrite: PropExprRewrite::NewTarget,
+                        });
 
                         if prop.is_static {
                             value.visit_mut_with(&mut SuperFieldAccessFolder {
@@ -900,8 +904,8 @@ impl ClassProperties {
                         used_names: &mut used_names,
                     });
                     if prop.is_static {
-                        prop.value.visit_mut_with(&mut ThisInStaticFolder {
-                            ident: class_ident.clone(),
+                        prop.value.visit_mut_with(&mut PropExprFolder {
+                            rewrite: PropExprRewrite::ThisInStatic(class_ident.clone()),
                         });
                     }
 
@@ -1312,6 +1316,78 @@ fn hoist_super_class(
     **super_class = ident.into();
 }
 
+enum FindQuery<'a> {
+    IdentSym(&'a Atom),
+    PrivateName,
+    Super,
+}
+
+struct AstFinder<'a> {
+    query: FindQuery<'a>,
+    found: bool,
+}
+
+impl<'a> AstFinder<'a> {
+    fn new(query: FindQuery<'a>) -> Self {
+        Self {
+            query,
+            found: false,
+        }
+    }
+}
+
+impl Visit for AstFinder<'_> {
+    noop_visit_type!(fail);
+
+    /// Don't recurse into constructor for `Super`.
+    fn visit_constructor(&mut self, n: &Constructor) {
+        if !matches!(self.query, FindQuery::Super) {
+            n.visit_children_with(self);
+        }
+    }
+
+    /// Don't recurse into fn for `Super`.
+    fn visit_fn_decl(&mut self, n: &FnDecl) {
+        if !matches!(self.query, FindQuery::Super) {
+            n.visit_children_with(self);
+        }
+    }
+
+    /// Don't recurse into fn for `Super`.
+    fn visit_fn_expr(&mut self, n: &FnExpr) {
+        if !matches!(self.query, FindQuery::Super) {
+            n.visit_children_with(self);
+        }
+    }
+
+    /// Don't recurse into fn for `Super`.
+    fn visit_function(&mut self, n: &Function) {
+        if !matches!(self.query, FindQuery::Super) {
+            n.visit_children_with(self);
+        }
+    }
+
+    fn visit_ident(&mut self, i: &Ident) {
+        if let FindQuery::IdentSym(sym) = self.query {
+            if i.sym == *sym {
+                self.found = true;
+            }
+        }
+    }
+
+    fn visit_private_name(&mut self, _: &PrivateName) {
+        if matches!(self.query, FindQuery::PrivateName) {
+            self.found = true;
+        }
+    }
+
+    fn visit_super(&mut self, _: &Super) {
+        if matches!(self.query, FindQuery::Super) {
+            self.found = true;
+        }
+    }
+}
+
 /// Returns `true` if `expr` has an identifier with the symbol `sym`, in any
 /// syntax context.
 ///
@@ -1323,45 +1399,18 @@ fn hoist_super_class(
 /// moved, which keeps the original evaluation order of the superclass and
 /// does not change the bindings.
 fn contains_ident_sym(expr: &Expr, sym: &Atom) -> bool {
-    struct Finder<'a> {
-        sym: &'a Atom,
-        found: bool,
-    }
-
-    impl Visit for Finder<'_> {
-        noop_visit_type!(fail);
-
-        fn visit_ident(&mut self, i: &Ident) {
-            if i.sym == *self.sym {
-                self.found = true;
-            }
-        }
-    }
-
-    let mut finder = Finder { sym, found: false };
+    let mut finder = AstFinder::new(FindQuery::IdentSym(sym));
     expr.visit_with(&mut finder);
     finder.found
 }
 
 fn contains_private_name<N>(node: &N) -> bool
 where
-    N: VisitWith<PrivateNameFinder>,
+    for<'a> N: VisitWith<AstFinder<'a>>,
 {
-    let mut finder = PrivateNameFinder { found: false };
+    let mut finder = AstFinder::new(FindQuery::PrivateName);
     node.visit_with(&mut finder);
     finder.found
-}
-
-struct PrivateNameFinder {
-    found: bool,
-}
-
-impl Visit for PrivateNameFinder {
-    noop_visit_type!(fail);
-
-    fn visit_private_name(&mut self, _: &PrivateName) {
-        self.found = true;
-    }
 }
 
 #[derive(Default)]
@@ -1437,36 +1486,11 @@ impl Check for ShouldWork {
     }
 }
 
-// TODO: remove
-struct SuperVisitor {
-    found: bool,
-}
-
-impl Visit for SuperVisitor {
-    noop_visit_type!(fail);
-
-    /// Don't recurse into constructor
-    fn visit_constructor(&mut self, _: &Constructor) {}
-
-    /// Don't recurse into fn
-    fn visit_fn_decl(&mut self, _: &FnDecl) {}
-
-    /// Don't recurse into fn
-    fn visit_fn_expr(&mut self, _: &FnExpr) {}
-
-    /// Don't recurse into fn
-    fn visit_function(&mut self, _: &Function) {}
-
-    fn visit_super(&mut self, _: &Super) {
-        self.found = true;
-    }
-}
-
 fn contains_super<N>(body: &N) -> bool
 where
-    N: VisitWith<SuperVisitor>,
+    for<'a> N: VisitWith<AstFinder<'a>>,
 {
-    let mut visitor = SuperVisitor { found: false };
+    let mut visitor = AstFinder::new(FindQuery::Super);
     body.visit_with(&mut visitor);
     visitor.found
 }

@@ -3,7 +3,7 @@ use swc_ecma_ast::{
     ArrowExpr, ArrowFunctionBody, CallExpr, Callee, Expr, Function, JSXElement, JSXFragment, Lit,
     MemberProp, Module, ModuleItem, Program, Script, Stmt, Str,
 };
-use swc_ecma_visit::{Visit, VisitWith};
+use swc_ecma_visit::{noop_visit_type, Visit, VisitWith};
 
 use crate::stack::with_expression_stack;
 
@@ -95,6 +95,8 @@ fn module_has_opt_in_directive(module: &Module) -> bool {
 }
 
 impl Visit for Finder {
+    noop_visit_type!();
+
     fn visit_expr(&mut self, node: &Expr) {
         if self.found {
             return;

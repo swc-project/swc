@@ -1,5 +1,4 @@
-use std::collections::{HashMap, HashSet};
-
+use rustc_hash::{FxHashMap, FxHashSet};
 use swc_atoms::{atom, Atom};
 use swc_common::{BytePos, Span, Spanned};
 use swc_ecma_ast::*;
@@ -391,7 +390,8 @@ impl<I: Tokens> Parser<I> {
             })?;
 
             if p.syntax().flow() && !params.is_simple_parameter_list() {
-                let mut seen = HashSet::with_capacity(params.len());
+                let mut seen =
+                    FxHashSet::with_capacity_and_hasher(params.len(), Default::default());
                 for param in &params {
                     if let Pat::Ident(ident) = &param.pat {
                         if !seen.insert(ident.id.sym.clone()) {
@@ -1960,7 +1960,7 @@ impl<I: Tokens> Parser<I> {
                 has_setter: bool,
             }
 
-            let mut private_members: HashMap<Atom, PrivateMemberState> = HashMap::new();
+            let mut private_members: FxHashMap<Atom, PrivateMemberState> = FxHashMap::default();
 
             for elem in &elems {
                 match elem {
