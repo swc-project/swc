@@ -91,6 +91,7 @@ fn to_camel_case(segment: &str) -> String {
     let mut out = String::with_capacity(segment.len());
     let mut first_word = true;
     let mut word_start = true;
+    let mut after_lower = false;
     let mut prev: Option<char> = None;
 
     for ch in segment.chars() {
@@ -98,16 +99,22 @@ fn to_camel_case(segment: &str) -> String {
             if prev.is_some() {
                 word_start = true;
             }
+            after_lower = false;
             prev = None;
             continue;
         }
         if let Some(p) = prev {
-            let boundary = (p.is_lowercase() && ch.is_uppercase())
+            let boundary = (after_lower && ch.is_uppercase())
                 || (p.is_alphabetic() && ch.is_numeric())
                 || (p.is_numeric() && ch.is_alphabetic());
             if boundary {
                 word_start = true;
             }
+        }
+        if ch.is_numeric() {
+            after_lower = false;
+        } else if ch.is_lowercase() {
+            after_lower = true;
         }
         if word_start {
             if first_word {
@@ -147,7 +154,11 @@ mod tests {
             ("123foo", "123Foo"),
             ("PTUs", "ptus"),
             ("SDUs", "sdus"),
-            ("fooBAR", "fooBar"),
+            ("fooBAR", "fooBAR"),
+            (
+                "exportClassNameWithObjectUMD.ts",
+                "exportClassNameWithObjectUMDTs",
+            ),
             ("", ""),
         ] {
             assert_eq!(to_camel_case(input), expected, "input: {input:?}");
