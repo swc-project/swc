@@ -975,10 +975,6 @@ impl SemanticBuilder {
 }
 
 impl Visit for SemanticBuilder {
-    // Do not add `noop_visit_type!()` here: React Compiler's lowering and
-    // binding-rename passes rely on identifier references inside TypeScript
-    // type positions (such as `typeof x`, `as typeof x`, and type arguments)
-    // being recorded in `ref_node_id_to_binding`, matching Babel.
     fn visit_program(&mut self, program: &Program) {
         let span = match program {
             Program::Module(module) => module.span,
