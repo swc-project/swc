@@ -10,15 +10,15 @@ body:
         If swc crashed or panicked, you can gain error message by running `swc --sync <input.js>`.
         Also, you can get backtrace by invoking swc by setting an environment variable `SWC_DEBUG` to `1`.
 
-        File an issue here only for a bug that you actually encountered in real use.
-        If you found a bug without encountering it (for example, by reading the source code, by static analysis, or with an AI tool), file it in https://github.com/swc-project/swc-ai-issues instead.
+        This tracker is for bugs that you ran into while using swc.
+        If you found a bug in another way (for example, by reading the source code, by static analysis, or with an AI tool), please file it in https://github.com/swc-project/swc-ai-issues. We triage those reports separately.
     validations:
       required: true
   - type: textarea
     id: encountered-situation
     attributes:
       label: How did you encounter this bug?
-      description: Describe the real situation in which this bug caused a problem. For example, tell us which project or build broke, what you tried to do, and what went wrong.
+      description: A short note is enough. For example, tell us which project or tool you were working on and what went wrong. This helps us decide how urgent the fix is.
     validations:
       required: true
   - type: textarea
