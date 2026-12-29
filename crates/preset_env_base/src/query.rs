@@ -60,7 +60,7 @@ type InternalQueryResult = Result<(Arc<Versions>, bool), Error>;
 
 impl Query {
     fn exec(&self) -> InternalQueryResult {
-        fn query(s: Vec<String>) -> InternalQueryResult {
+        fn query(s: &[String]) -> InternalQueryResult {
             let distribs = browserslist::resolve(
                 s,
                 &browserslist::Opts {
@@ -68,7 +68,8 @@ impl Query {
                     ignore_unknown_versions: true,
                     ..Default::default()
                 },
-            )?;
+            )
+            .with_context(|| format!("failed to resolve browserslist query: {s:?}"))?;
 
             // Track if the browserslist query returned empty (unknown version).
             // When this happens, we should treat it as a recent browser version
@@ -83,6 +84,7 @@ impl Query {
 
         static CACHE: Lazy<DashMap<Query, (Arc<Versions>, bool), FxBuildHasher>> =
             Lazy::new(Default::default);
+        static DEFAULTS: Lazy<[String; 1]> = Lazy::new(|| ["defaults".to_owned()]);
 
         if let Some(v) = CACHE.get(self) {
             return Ok(v.clone());
@@ -91,20 +93,13 @@ impl Query {
         let result = match self {
             Query::Single(s) => {
                 if s.is_empty() {
-                    query(vec!["defaults".to_owned()])
+                    query(DEFAULTS.as_slice())
                 } else {
-                    query(vec![s.clone()])
+                    query(std::slice::from_ref(s))
                 }
             }
-            Query::Multiple(s) => query(s.clone()),
+            Query::Multiple(s) => query(s),
         }
-        .with_context(|| match self {
-            Query::Single(s) if s.is_empty() => {
-                "failed to resolve browserslist query: [\"defaults\"]".to_owned()
-            }
-            Query::Single(s) => format!("failed to resolve browserslist query: [{s:?}]"),
-            Query::Multiple(s) => format!("failed to resolve browserslist query: {s:?}"),
-        })
         .context("failed to execute query")?;
 
         CACHE.insert(self.clone(), result.clone());
