@@ -86,33 +86,52 @@ impl BuiltConfig {
     }
 }
 
-/// Converts a module name segment to camelCase, matching
-/// `Inflector::to_camel_case`.
-fn to_camel_case(src: &str) -> String {
-    let mut new_word = false;
-    let mut last_char = ' ';
-    let mut found_real_char = false;
-    let mut result = String::with_capacity(src.len());
-    for character in src.chars() {
-        if !character.is_alphanumeric() {
-            if found_real_char {
-                new_word = true;
-            }
-        } else if character.is_numeric() {
-            found_real_char = true;
-            new_word = true;
-            result.push(character);
-        } else if new_word || (last_char.is_lowercase() && character.is_uppercase()) {
-            found_real_char = true;
-            new_word = false;
-            result.push(character.to_ascii_uppercase());
-        } else {
-            found_real_char = true;
-            last_char = character;
-            result.push(character.to_ascii_lowercase());
-        }
+/// Converts a module name segment to camelCase.
+fn to_camel_case(segment: &str) -> String {
+    #[derive(Clone, Copy)]
+    enum State {
+        /// Before any alphanumeric character has been emitted.
+        Leading,
+        /// Immediately after a separator or digit once output has started.
+        NextWord,
+        /// Inside a word; tracks whether the previous character was lowercase.
+        InWord { prev_lower: bool },
     }
-    result
+
+    let mut state = State::Leading;
+    let mut out = String::with_capacity(segment.len());
+
+    for ch in segment.chars() {
+        if !ch.is_alphanumeric() {
+            if !matches!(state, State::Leading) {
+                state = State::NextWord;
+            }
+            continue;
+        }
+
+        if ch.is_numeric() {
+            out.push(ch);
+            state = State::NextWord;
+            continue;
+        }
+
+        let capitalize = match state {
+            State::Leading => false,
+            State::NextWord => true,
+            State::InWord { prev_lower } => prev_lower && ch.is_uppercase(),
+        };
+
+        if capitalize {
+            out.push(ch.to_ascii_uppercase());
+        } else {
+            out.push(ch.to_ascii_lowercase());
+        }
+        state = State::InWord {
+            prev_lower: ch.is_lowercase(),
+        };
+    }
+
+    out
 }
 
 #[cfg(test)]
@@ -134,7 +153,9 @@ mod tests {
             ("foo.bar", "fooBar"),
             ("---foo---bar---", "fooBar"),
             ("123foo", "123Foo"),
-            ("fooBAR", "fooBAR"),
+            ("PTUs", "ptus"),
+            ("SDUs", "sdus"),
+            ("fooBAR", "fooBar"),
             ("", ""),
         ] {
             assert_eq!(to_camel_case(input), expected, "input: {input:?}");
