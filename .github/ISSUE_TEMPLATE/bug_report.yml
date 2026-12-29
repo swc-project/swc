@@ -10,9 +10,6 @@ body:
         If swc crashed or panicked, you can gain error message by running `swc --sync <input.js>`.
         Also, you can get backtrace by invoking swc by setting an environment variable `SWC_DEBUG` to `1`.
 
-        Note that if you do not provide a minimal reproduction, the issue will be closed because the team cannot work on it.
-        Please read https://antfu.me/posts/why-reproductions-are-required for details.
-
         File an issue here only for a bug that you actually encountered in real use.
         If you found a bug without encountering it (for example, by reading the source code, by static analysis, or with an AI tool), file it in https://github.com/swc-project/swc-ai-issues instead.
     validations:
@@ -41,7 +38,7 @@ body:
       required: true
     attributes:
       label: Link to the code that reproduces this issue
-      description: "You can use [swc playground](https://play.swc.rs/) to create a reproduction link, then paste the link here. If your link is invalid, the issue will be closed automatically. Allowed domains are github.com,gist.github.com,play.swc.rs,evanw.github.io,lightningcss.dev,play.rust-lang.org,stackblitz.com"
+      description: "You can use [swc playground](https://play.swc.rs/) to create a reproduction link, then paste the link here."
   - type: textarea
     id: swc-info
     attributes:
@@ -72,17 +69,3 @@ body:
     attributes:
       label: Additional context
       placeholder: Add any other context about the problem here.
-
-  - type: markdown
-    attributes:
-      value: |
-        <!--
-          Thanks for taking the time to fill out this bug report!
-          Please do not remove this, or your issue will be closed.
-        -->
-
-        ---
-
-        _This is message for readers, not the author of ths issue._
-
-        Please read [no +1](https://github.com/golang/go/wiki/NoPlusOne) before lefting a comment, or your comment will be deleted and you will be blocked.
