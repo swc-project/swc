@@ -1316,16 +1316,6 @@ fn hoist_super_class(
     **super_class = ident.into();
 }
 
-/// Returns `true` if `expr` has an identifier with the symbol `sym`, in any
-/// syntax context.
-///
-/// This is a workaround. The resolver visits the superclass of a class
-/// expression in the outer scope, before it declares the class name. So a
-/// reference to the class name in the superclass has the syntax context of
-/// the outer scope, not that of the class name. Comparing only symbols also
-/// finds bindings that only share the name. Then the superclass is not
-/// moved, which keeps the original evaluation order of the superclass and
-/// does not change the bindings.
 enum FindQuery<'a> {
     IdentSym(&'a Atom),
     PrivateName,
@@ -1398,6 +1388,16 @@ impl Visit for AstFinder<'_> {
     }
 }
 
+/// Returns `true` if `expr` has an identifier with the symbol `sym`, in any
+/// syntax context.
+///
+/// This is a workaround. The resolver visits the superclass of a class
+/// expression in the outer scope, before it declares the class name. So a
+/// reference to the class name in the superclass has the syntax context of
+/// the outer scope, not that of the class name. Comparing only symbols also
+/// finds bindings that only share the name. Then the superclass is not
+/// moved, which keeps the original evaluation order of the superclass and
+/// does not change the bindings.
 fn contains_ident_sym(expr: &Expr, sym: &Atom) -> bool {
     let mut finder = AstFinder::new(FindQuery::IdentSym(sym));
     expr.visit_with(&mut finder);
