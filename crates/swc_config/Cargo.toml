@@ -18,7 +18,7 @@ rustdoc-args = ["--cfg", "docsrs"]
 file_pattern = ["glob", "regex"]
 glob         = ["dep:globset", "dep:dashmap", "dep:rustc-hash", "dep:once_cell"]
 regex        = ["dep:regex", "dep:dashmap", "dep:rustc-hash", "dep:once_cell"]
-regex_js     = ["dep:regress"]
+regex_js     = ["dep:regress", "dep:dashmap", "dep:rustc-hash", "dep:once_cell"]
 sourcemap    = ["dep:swc_sourcemap"]
 
 [dependencies]

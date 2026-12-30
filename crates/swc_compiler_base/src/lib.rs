@@ -18,13 +18,15 @@ use swc_common::{
     sync::Lrc,
     BytePos, FileName, SourceFile, SourceMap,
 };
-use swc_config::{file_pattern::FilePattern, is_module::IsModule, types::BoolOr};
+use swc_config::{
+    file_pattern::FilePattern, is_module::IsModule, js_minify_comments::JsMinifyCommentOption,
+    types::BoolOr,
+};
 use swc_ecma_ast::{EsVersion, Ident, IdentName, Program};
 use swc_ecma_codegen::{
     text_writer::{ScopeRecord, WriteJs},
     Emitter, Node,
 };
-use swc_ecma_minifier::js::JsMinifyCommentOption;
 use swc_ecma_parser::{
     parse_file_as_commonjs, parse_file_as_module, parse_file_as_program, parse_file_as_script,
     Syntax,

@@ -21,11 +21,11 @@ name  = "swc"
 concurrent = [
   "swc_ecma_transforms/concurrent",
   "swc_common/concurrent",
-  "swc_ecma_minifier/concurrent",
+  "swc_ecma_minifier?/concurrent",
 ]
 
-debug        = ["swc_ecma_visit/debug", "swc_ecma_minifier/debug"]
-default      = ["lint", "isolated-dts", "module"]
+debug        = ["swc_ecma_visit/debug", "swc_ecma_minifier?/debug"]
+default      = ["lint", "isolated-dts", "module", "minifier"]
 es3          = ["swc_ecma_transforms_compat/es3", "swc_ecma_preset_env/es3"]
 flow         = ["swc_ecma_parser/flow"]
 isolated-dts = ["swc_typescript"]
@@ -33,6 +33,11 @@ isolated-dts = ["swc_typescript"]
 # Bundlers typically don't need this as they handle module transforms themselves.
 module = ["swc_ecma_transforms/module", "swc_ecma_transforms_module"]
 node   = ["napi", "napi-derive", "swc_compiler_base/node"]
+
+# Enable the JavaScript minifier (`swc_ecma_minifier`).
+# This provides `Compiler::minify` and `jsc.minify`. Disable it to remove the
+# minifier from the final binary when another minifier is used.
+minifier = ["dep:swc_ecma_minifier"]
 
 # Enable React Compiler APIs.
 react-compiler = ["dep:swc_ecma_react_compiler"]
@@ -91,8 +96,13 @@ swc_common = { version = "28.0.0", path = "../swc_common", features = [
   "parking_lot",
 ] }
 swc_compiler_base = { version = "68.1.0", path = "../swc_compiler_base", default-features = false }
-swc_config = { version = "7.0.0", path = "../swc_config", default-features = false }
-swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast" }
+swc_config = { version = "7.0.0", path = "../swc_config", default-features = false, features = [
+  "file_pattern",
+  "regex_js",
+] }
+swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", features = [
+  "serde-impl",
+] }
 swc_ecma_codegen = { version = "34.0.2", path = "../swc_ecma_codegen", default-features = false }
 swc_ecma_ext_transforms = { version = "37.0.1", path = "../swc_ecma_ext_transforms", default-features = false }
 swc_ecma_lints = { version = "39.0.1", path = "../swc_ecma_lints", optional = true }
@@ -101,7 +111,7 @@ swc_ecma_loader = { version = "29.0.1", path = "../swc_ecma_loader", features = 
   "node",
   "tsc",
 ] }
-swc_ecma_minifier = { version = "65.0.7", path = "../swc_ecma_minifier", default-features = false }
+swc_ecma_minifier = { version = "65.0.7", path = "../swc_ecma_minifier", optional = true, default-features = false }
 swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
 ] }
@@ -178,13 +188,22 @@ testing = { version = "29.0.0", path = "../testing", default-features = false }
 [[example]]
 name = "transform"
 
+[[example]]
+name              = "minify"
+required-features = ["minifier"]
+
+[[test]]
+name              = "minify"
+required-features = ["minifier"]
+
 [[bench]]
 harness = false
 name    = "bugs"
 
 [[bench]]
-harness = false
-name    = "minify"
+harness           = false
+name              = "minify"
+required-features = ["minifier"]
 
 
 [[bench]]

@@ -1,9 +1,10 @@
 //! NOT A PUBLIC API
 
 use serde::{Deserialize, Serialize};
+pub use swc_config::js_minify_comments::JsMinifyCommentOption;
 use swc_config::{
-    file_pattern::FilePattern, is_module::IsModule, regex_js::CachedJsRegex,
-    source_map::SourceMapContent, types::BoolOrDataConfig,
+    file_pattern::FilePattern, is_module::IsModule, source_map::SourceMapContent,
+    types::BoolOrDataConfig,
 };
 
 use crate::option::{
@@ -210,17 +211,6 @@ impl Default for JsMinifyFormatOptions {
 
 fn default_comments() -> BoolOrDataConfig<JsMinifyCommentOption> {
     BoolOrDataConfig::from_bool(false)
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub enum JsMinifyCommentOption {
-    #[serde(rename = "some")]
-    #[default]
-    PreserveSomeComments,
-    #[serde(rename = "all")]
-    PreserveAllComments,
-    #[serde(untagged)]
-    PreserveRegexComments { regex: CachedJsRegex },
 }
 
 fn default_module() -> IsModule {

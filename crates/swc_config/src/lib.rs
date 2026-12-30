@@ -8,6 +8,9 @@ pub mod file_pattern;
 #[cfg(feature = "glob")]
 pub mod glob;
 pub mod is_module;
+#[cfg_attr(docsrs, doc(cfg(feature = "regex_js")))]
+#[cfg(feature = "regex_js")]
+pub mod js_minify_comments;
 pub mod merge;
 #[cfg_attr(docsrs, doc(cfg(feature = "regex")))]
 #[cfg(feature = "regex")]

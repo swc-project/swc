@@ -295,6 +295,17 @@ jobs:
       - name: Run cargo check for all targets
         run: cargo check --all --all-targets
 
+      # Users of another minifier must be able to remove `swc_ecma_minifier`
+      # from their binaries.
+      - name: Check that swc builds without the minifier
+        shell: bash
+        run: |
+          cargo check -p swc --no-default-features
+          if cargo tree -p swc_core --features base -e normal --prefix none | grep -q '^swc_ecma_minifier '; then
+            echo "swc_core with the base feature must not depend on swc_ecma_minifier"
+            exit 1
+          fi
+
   test-wasm:
     name: Test wasm
     needs:
