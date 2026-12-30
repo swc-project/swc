@@ -27,6 +27,7 @@ swc_core = { path = "../../../../swc_core", features = [
   "ecma_ast_serde",
   "ecma_codegen",
   "binding_macro_wasm",
+  "ecma_minifier",
   "ecma_transforms",
   "ecma_visit",
   # Disabled for now, until resolve type mismatches. Refer bindings/binding_core_wasm/Cargo.toml

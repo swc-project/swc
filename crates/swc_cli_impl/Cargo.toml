@@ -53,6 +53,7 @@ swc_core = { version = "88.0.0", features = [
   "base_module",
   "base_react_compiler",
   "ecma_helpers_inline",
+  "ecma_minifier",
 ], path = "../swc_core" }
 
 [dev-dependencies]

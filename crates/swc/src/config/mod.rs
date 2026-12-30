@@ -29,12 +29,12 @@ use swc_common::{
 #[cfg(feature = "react-compiler")]
 use swc_common::{BytePos, Span, Spanned};
 pub use swc_compiler_base::SourceMapsConfig;
-pub use swc_config::is_module::IsModule;
 use swc_config::{
     file_pattern::FilePattern,
     merge::Merge,
     types::{BoolConfig, BoolOr, BoolOrDataConfig, MergingOption},
 };
+pub use swc_config::{is_module::IsModule, js_minify_comments::JsMinifyCommentOption};
 use swc_ecma_ast::{noop_pass, EsVersion, Expr, Pass, Program};
 use swc_ecma_ext_transforms::jest;
 #[cfg(feature = "lint")]
@@ -46,8 +46,8 @@ use swc_ecma_lints::{
 use swc_ecma_loader::resolvers::{
     lru::CachingResolver, node::NodeModulesResolver, tsc::TsConfigResolver,
 };
+#[cfg(feature = "minifier")]
 pub use swc_ecma_minifier::js::*;
-use swc_ecma_minifier::option::terser::TerserTopLevelOptions;
 use swc_ecma_parser::{parse_file_as_expr, Syntax, TsSyntax};
 use swc_ecma_preset_env::{Caniuse, Feature};
 pub use swc_ecma_transforms::proposals::DecoratorVersion;
@@ -81,10 +81,12 @@ use swc_ecma_utils::{drop_span, NodeIgnoringSpan};
 use swc_ecma_visit::VisitMutWith;
 use swc_visit::Optional;
 
+#[cfg(feature = "minifier")]
+use crate::builder::MinifierPass;
+use crate::dropped_comments_preserver::dropped_comments_preserver;
 pub use crate::plugin::PluginConfig;
 #[cfg(feature = "module")]
 use crate::SwcImportResolver;
-use crate::{builder::MinifierPass, dropped_comments_preserver::dropped_comments_preserver};
 
 #[cfg(test)]
 mod tests;
@@ -326,7 +328,8 @@ impl Options {
             keep_class_names,
             base_url,
             paths,
-            minify: mut js_minify,
+            #[cfg(feature = "minifier")]
+                minify: js_minify,
             experimental,
             #[cfg(feature = "lint")]
             lints,
@@ -422,143 +425,38 @@ impl Options {
             syntax.typescript(),
         ));
 
+        #[cfg(feature = "minifier")]
         let default_top_level = program.is_module() && !flow_strip_script_like_module;
 
-        js_minify = js_minify.map(|mut c| {
-            let compress = c
-                .compress
-                .unwrap_as_option(|default| match default {
-                    Some(true) => Some(Default::default()),
-                    _ => None,
-                })
-                .map(|mut c| {
-                    if c.toplevel.is_none() {
-                        c.toplevel = Some(TerserTopLevelOptions::Bool(default_top_level));
-                    }
-
-                    if matches!(
-                        cfg.module,
-                        None | Some(ModuleConfig::Es6(..) | ModuleConfig::NodeNext(..))
-                    ) {
-                        c.module = true;
-                    }
-
-                    c
-                })
-                .map(BoolOrDataConfig::from_obj)
-                .unwrap_or_else(|| BoolOrDataConfig::from_bool(false));
-
-            let mangle = c
-                .mangle
-                .unwrap_as_option(|default| match default {
-                    Some(true) => Some(Default::default()),
-                    _ => None,
-                })
-                .map(|mut c| {
-                    if c.top_level.is_none() {
-                        c.top_level = Some(default_top_level);
-                    }
-
-                    c
-                })
-                .map(BoolOrDataConfig::from_obj)
-                .unwrap_or_else(|| BoolOrDataConfig::from_bool(false));
-
-            if c.toplevel.is_none() {
-                c.toplevel = Some(default_top_level);
-            }
-
-            JsMinifyOptions {
-                compress,
-                mangle,
-                ..c
-            }
-        });
-
-        if js_minify.is_some() && js_minify.as_ref().unwrap().keep_fnames {
-            js_minify = js_minify.map(|c| {
-                let compress = c
-                    .compress
-                    .unwrap_as_option(|default| match default {
-                        Some(true) => Some(Default::default()),
-                        _ => None,
-                    })
-                    .map(|mut c| {
-                        c.keep_fnames = true;
-                        c
-                    })
-                    .map(BoolOrDataConfig::from_obj)
-                    .unwrap_or_else(|| BoolOrDataConfig::from_bool(false));
-                let mangle = c
-                    .mangle
-                    .unwrap_as_option(|default| match default {
-                        Some(true) => Some(Default::default()),
-                        _ => None,
-                    })
-                    .map(|mut c| {
-                        c.keep_fn_names = true;
-                        c
-                    })
-                    .map(BoolOrDataConfig::from_obj)
-                    .unwrap_or_else(|| BoolOrDataConfig::from_bool(false));
-                JsMinifyOptions {
-                    compress,
-                    mangle,
-                    ..c
-                }
-            });
-        }
-
-        if js_minify.is_some() && js_minify.as_ref().unwrap().keep_classnames {
-            js_minify = js_minify.map(|c| {
-                let compress = c
-                    .compress
-                    .unwrap_as_option(|default| match default {
-                        Some(true) => Some(Default::default()),
-                        _ => None,
-                    })
-                    .map(|mut c| {
-                        c.keep_classnames = true;
-                        c
-                    })
-                    .map(BoolOrDataConfig::from_obj)
-                    .unwrap_or_else(|| BoolOrDataConfig::from_bool(false));
-                let mangle = c
-                    .mangle
-                    .unwrap_as_option(|default| match default {
-                        Some(true) => Some(Default::default()),
-                        _ => None,
-                    })
-                    .map(|mut c| {
-                        c.keep_class_names = true;
-                        c
-                    })
-                    .map(BoolOrDataConfig::from_obj)
-                    .unwrap_or_else(|| BoolOrDataConfig::from_bool(false));
-                JsMinifyOptions {
-                    compress,
-                    mangle,
-                    ..c
-                }
-            });
-        }
+        #[cfg(feature = "minifier")]
+        let js_minify = crate::builder::normalize_js_minify_options(
+            js_minify,
+            default_top_level,
+            cfg.module.as_ref(),
+        );
 
         let preserve_comments = if preserve_all_comments {
             BoolOr::Bool(true)
         } else {
-            js_minify
+            let default_preserve_comments = BoolOr::Data(if cfg.minify.into_bool() {
+                JsMinifyCommentOption::PreserveSomeComments
+            } else {
+                JsMinifyCommentOption::PreserveAllComments
+            });
+
+            // `jsc.minify` exists only if swc is built with the minifier.
+            #[cfg(feature = "minifier")]
+            let preserve_comments = js_minify
                 .as_ref()
                 .map(|v| match v.format.comments.clone().into_inner() {
                     Some(v) => v,
                     None => BoolOr::Bool(true),
                 })
-                .unwrap_or_else(|| {
-                    BoolOr::Data(if cfg.minify.into_bool() {
-                        JsMinifyCommentOption::PreserveSomeComments
-                    } else {
-                        JsMinifyCommentOption::PreserveAllComments
-                    })
-                })
+                .unwrap_or(default_preserve_comments);
+            #[cfg(not(feature = "minifier"))]
+            let preserve_comments = default_preserve_comments;
+
+            preserve_comments
         };
 
         if syntax.typescript() {
@@ -636,27 +534,39 @@ impl Options {
         let verbatim_module_syntax = transform.verbatim_module_syntax.into_bool();
         let ts_enum_is_mutable = transform.ts_enum_is_mutable.into_bool();
 
-        let charset = cfg.jsc.output.charset.or_else(|| {
-            if js_minify.as_ref()?.format.ascii_only {
-                Some(OutputCharset::Ascii)
-            } else {
-                None
-            }
-        });
+        // `jsc.minify.format` exists only if swc is built with the minifier.
+        #[cfg(feature = "minifier")]
+        let minify_ascii_only = js_minify.as_ref().is_some_and(|v| v.format.ascii_only);
+        #[cfg(not(feature = "minifier"))]
+        let minify_ascii_only = false;
+
+        let charset = cfg
+            .jsc
+            .output
+            .charset
+            .or(minify_ascii_only.then_some(OutputCharset::Ascii));
 
         // inline_script defaults to true, but it's case only if minify is
         // enabled. This is because minifier API is compatible with Terser, and
         // Terser defaults to true, while by default swc itself doesn't enable
         // inline_script by default.
+        #[cfg(feature = "minifier")]
         let codegen_inline_script = js_minify.as_ref().is_some_and(|v| v.format.inline_script);
+        #[cfg(not(feature = "minifier"))]
+        let codegen_inline_script = false;
 
         let preamble = if !cfg.jsc.output.preamble.is_empty() {
             cfg.jsc.output.preamble
         } else {
-            js_minify
+            #[cfg(feature = "minifier")]
+            let minify_preamble = js_minify
                 .as_ref()
                 .map(|v| v.format.preamble.clone())
-                .unwrap_or_default()
+                .unwrap_or_default();
+            #[cfg(not(feature = "minifier"))]
+            let minify_preamble = String::new();
+
+            minify_preamble
         };
 
         let paths = paths.into_iter().collect();
@@ -722,10 +632,13 @@ impl Options {
             }
         };
 
+        #[cfg(feature = "minifier")]
         let is_mangler_enabled = js_minify
             .as_ref()
             .map(|v| v.mangle.is_obj() || v.mangle.is_true())
             .unwrap_or(false);
+        #[cfg(not(feature = "minifier"))]
+        let is_mangler_enabled = false;
 
         let jsx_preserve = transform.react.runtime == Some(react::Runtime::Preserve);
 
@@ -802,6 +715,18 @@ impl Options {
             ))
         };
 
+        #[cfg(feature = "minifier")]
+        let minifier_pass = MinifierPass {
+            options: js_minify,
+            cm: cm.clone(),
+            comments: comments.map(|v| v as &dyn Comments),
+            top_level_mark,
+        };
+        // Without the minifier, `jsc.minify` cannot be configured, so there is
+        // nothing to run.
+        #[cfg(not(feature = "minifier"))]
+        let minifier_pass = noop_pass();
+
         let built_pass = (
             pass,
             Optional::new(
@@ -810,12 +735,7 @@ impl Options {
             ),
             compat_pass,
             module_pass,
-            MinifierPass {
-                options: js_minify,
-                cm: cm.clone(),
-                comments: comments.map(|v| v as &dyn Comments),
-                top_level_mark,
-            },
+            minifier_pass,
             Optional::new(
                 hygiene_with_config(swc_ecma_transforms_base::hygiene::Config {
                     top_level_mark,
@@ -1461,7 +1381,11 @@ pub struct JscConfig {
     #[serde(default)]
     pub paths: Paths,
 
+    /// `jsc.minify`. This field exists only if the `minifier` feature is
+    /// enabled. Without the feature, a config with `jsc.minify` is rejected
+    /// as an unknown field.
     #[serde(default)]
+    #[cfg(feature = "minifier")]
     pub minify: Option<JsMinifyOptions>,
 
     #[serde(default)]

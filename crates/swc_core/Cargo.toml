@@ -149,8 +149,11 @@ ecma_parser_unstable   = ["__parser", "swc_ecma_parser/unstable"]
 # Enable swc_ecma_codegen
 ecma_codegen = ["__ecma", "swc_ecma_codegen"]
 
-# Enable swc_ecma_minifier
-ecma_minifier = ["__ecma", "swc_ecma_minifier"]
+# Enable swc_ecma_minifier.
+# With `base*` features, this also enables `Compiler::minify` and `jsc.minify`
+# of `swc`. Without this feature, `swc_ecma_minifier` is not linked into the
+# final binary, even if `base*` features are enabled.
+ecma_minifier = ["__ecma", "swc_ecma_minifier", "swc?/minifier"]
 
 # Enable swc_ecma_preset_env
 ecma_preset_env     = ["__ecma", "swc_ecma_preset_env"]

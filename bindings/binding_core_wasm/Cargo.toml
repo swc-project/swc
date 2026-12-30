@@ -40,6 +40,7 @@ swc_core = { path = "../../crates/swc_core", features = [
   "ecma_ast_serde",
   "ecma_codegen",
   "binding_macro_wasm",
+  "ecma_minifier",
   "ecma_transforms",
   "ecma_visit",
   "ecma_helpers_inline",
