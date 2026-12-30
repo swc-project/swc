@@ -80,6 +80,10 @@ impl Pure<'_> {
     /// - `1 == 1` => `true`
     /// - `1 == 2` => `false`
     pub(super) fn optimize_lit_cmp(&mut self, n: &mut BinExpr) -> Option<Expr> {
+        if !self.options.evaluate {
+            return None;
+        }
+
         if n.op != op!("==") && n.op != op!("!=") {
             return None;
         }
@@ -178,6 +182,10 @@ impl Pure<'_> {
     }
 
     pub(super) fn eval_logical_expr(&mut self, e: &mut Expr) {
+        if !self.options.evaluate {
+            return;
+        }
+
         let Expr::Bin(
             b @ BinExpr {
                 op: op!("||") | op!("&&"),

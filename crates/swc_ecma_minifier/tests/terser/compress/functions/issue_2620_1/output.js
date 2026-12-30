@@ -1,2 +1,2 @@
 var c = "FAIL";
-console.log(c = "PASS");
+(void 0) && (void 0)(), console.log(c = "PASS");

@@ -52,8 +52,8 @@
                         ..."clippingAncestors" === h ? function(m, S) {
                             let h = S.get(m);
                             if (h) return h;
-                            let E = (void 0).filter((m)=>G(m) && true), k = null, A = "fixed" === Y(m).position, O = A ? J(m) : m;
-                            for(; G(O) && true;){
+                            let E = (void 0).filter((m)=>G(m) && "body" !== void 0), k = null, A = "fixed" === Y(m).position, O = A ? J(m) : m;
+                            for(; G(O) && !void 0;){
                                 let m = Y(O), S = function(m) {
                                     let S = /firefox/i.test(function() {
                                         if (R) return R;
@@ -169,13 +169,13 @@
                 ]), (0, A.useEffect)(()=>{}, [
                     N
                 ]);
-                let el = ()=>{}, ei = ()=>{}, eu = ({})=>{}, ea = (m)=>{
+                let el = ()=>{}, ei = ()=>{}, ea = ({})=>{}, eu = (m)=>{
                     if (!m) return;
                     let S = {
                         x: m.clientX,
                         y: m.clientY
                     };
-                    eu(S), Y.current = S;
+                    ea(S), Y.current = S;
                 }, es = (m)=>{
                     el(), y && ((m = y)=>{})();
                 }, ec = (S)=>{
@@ -186,7 +186,7 @@
                     ].some((m)=>null == m ? void 0 : m.contains(S.target)) || null != (h = m.current) && h.contains(S.target) || eo(!1);
                 }, ef = (m)=>{
                     "Escape" === m.key && eo(!1);
-                }, ep = I(el, 50), ed = I(ei, 50);
+                }, ed = I(el, 50), ep = I(ei, 50);
                 (0, A.useEffect)(()=>{
                     var S, h;
                     let E = new Set(G);
@@ -205,19 +205,19 @@
                         listener: es
                     })) : (R.push({
                         event: "mouseenter",
-                        listener: ep
+                        listener: ed
                     }, {
                         event: "mouseleave",
-                        listener: ed
-                    }, {
-                        event: "focus",
                         listener: ep
                     }, {
-                        event: "blur",
+                        event: "focus",
                         listener: ed
+                    }, {
+                        event: "blur",
+                        listener: ep
                     }), g && R.push({
                         event: "mousemove",
-                        listener: ea
+                        listener: eu
                     }));
                     let A = ()=>{
                         J.current = !0;
@@ -280,9 +280,9 @@
                     r,
                     _
                 ]), (0, A.useEffect)(()=>{
-                    if (P) return void eu(P);
+                    if (P) return void ea(P);
                     if (g) {
-                        Y.current && eu(Y.current);
+                        Y.current && ea(Y.current);
                         return;
                     }
                     (async ({ elementReference: m = null, tooltipReference: S = null, tooltipArrowReference: h = null, place: E = "top", offset: k = 10, strategy: R = "absolute", middlewares: A = [

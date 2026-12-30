@@ -1,2 +1,2 @@
 const h = false;
-console.log(false, false, ({}) == {}, false, false);
+console.log(3 == 4, "3" == "4", ({}) == {}, true == false, false === null);
