@@ -79,9 +79,10 @@ jobs:
 
           echo "Finding issues closed by merged pull request #${PR_NUMBER}"
 
+          # `gh api` rejects `--slurp` together with `--jq`. Without `--slurp`,
+          # `--jq` runs once for each page, and `sort` merges the pages.
           closing_issues="$(gh api graphql \
             --paginate \
-            --slurp \
             -F owner="${repository_owner}" \
             -F name="${repository_name}" \
             -F number="${PR_NUMBER}" \
@@ -110,7 +111,7 @@ jobs:
               }
             ' \
             --jq \
-              '.[] | .data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.repository.owner.login == "'"${repository_owner}"'" and .repository.name == "'"${repository_name}"'") | [.number, .locked] | @tsv' \
+              '.data.repository.pullRequest.closingIssuesReferences.nodes[] | select(.repository.owner.login == "'"${repository_owner}"'" and .repository.name == "'"${repository_name}"'") | [.number, .locked] | @tsv' \
             | sort -t "$(printf '\t')" -k1,1n -u)"
 
           if [ -z "${closing_issues}" ]; then
