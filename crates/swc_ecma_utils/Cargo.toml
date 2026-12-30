@@ -42,4 +42,4 @@ stacker = { version = "0.1.15", optional = true, default-features = false }
 
 [dev-dependencies]
 par-core        = { workspace = true, features = ["chili"], default-features = false }
-swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false }
+swc_ecma_parser = { version = "48.1.2", path = "../swc_ecma_parser", default-features = false }

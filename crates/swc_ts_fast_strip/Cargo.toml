@@ -25,7 +25,7 @@ swc_common = { version = "28.0.0", path = "../swc_common", features = [
 ] }
 swc_ecma_ast = { version = "31.0.1", path = "../swc_ecma_ast", default-features = false }
 swc_ecma_codegen = { version = "34.0.2", path = "../swc_ecma_codegen", default-features = false }
-swc_ecma_parser = { version = "48.1.1", path = "../swc_ecma_parser", default-features = false, features = [
+swc_ecma_parser = { version = "48.1.2", path = "../swc_ecma_parser", default-features = false, features = [
   "typescript",
   "unstable",
 ] }
@@ -33,7 +33,7 @@ swc_ecma_transforms_base = { version = "52.0.5", path = "../swc_ecma_transforms_
 swc_ecma_transforms_react = { version = "59.0.0", path = "../swc_ecma_transforms_react", features = [
   "serde-impl",
 ], default-features = false }
-swc_ecma_transforms_typescript = { version = "59.0.0", path = "../swc_ecma_transforms_typescript", default-features = false }
+swc_ecma_transforms_typescript = { version = "59.0.1", path = "../swc_ecma_transforms_typescript", default-features = false }
 swc_ecma_visit = { version = "31.0.0", path = "../swc_ecma_visit", default-features = false }
 wasm-bindgen = { workspace = true, optional = true, default-features = false }
 
