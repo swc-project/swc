@@ -1,6 +1,6 @@
 var o_p = 1;
-console.log(true, function() {
+console.log(1 === 1, function() {
     return 4;
 }(), function() {
-    return 6;
+    return 5 + 1;
 }(), 2, 3);

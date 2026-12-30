@@ -650,6 +650,10 @@ impl Pure<'_> {
                 }
             }
 
+            // Evaluating an arbitrary expression as a boolean is constant
+            // evaluation, so `evaluate: false` disables it.
+            _ if !self.options.evaluate => {}
+
             _ => {
                 let v = n.as_pure_bool(self.expr_ctx);
                 if let Value::Known(v) = v {

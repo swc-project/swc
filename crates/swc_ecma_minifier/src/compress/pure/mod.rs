@@ -520,7 +520,23 @@ impl VisitMut for Pure<'_> {
         e.visit_mut_children_with(self);
 
         // Expression simplifier
+        //
+        // The simplifier folds constant expressions, for example
+        // `"abc".length` to `3` and `"abc" === "b"` to `false`. This is
+        // constant evaluation, so `evaluate: false` disables it. Two unary
+        // rewrites do not compute a value and stay enabled: `-1` (a negated
+        // number literal) becomes a number literal, and `void expr` without
+        // side effects becomes `void 0`.
         match e {
+            Expr::Unary(UnaryExpr {
+                op: op!(unary, "-"),
+                arg,
+                ..
+            }) if !self.options.evaluate && !matches!(&**arg, Expr::Lit(Lit::Num(..))) => {}
+            Expr::Unary(UnaryExpr { op, .. })
+                if !self.options.evaluate && !matches!(op, op!(unary, "-") | op!("void")) => {}
+            Expr::Member(..) | Expr::Bin(..) if !self.options.evaluate => {}
+
             Expr::Member(member)
                 if !self.ctx.intersects(
                     Ctx::IN_DELETE

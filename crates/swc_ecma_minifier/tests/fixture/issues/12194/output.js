@@ -9,7 +9,7 @@ const value = {
     }
 };
 console.log(value.current === void (value.current = 1));
-console.log(value.current === (value.current = 1, false));
+console.log(value.current === !(value.current = 1));
 console.log(0 === value.current);
 console.log(void 0 === value.current);
 console.log(!0 === value.current);
