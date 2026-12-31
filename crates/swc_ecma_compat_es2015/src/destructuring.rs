@@ -102,12 +102,24 @@ macro_rules! impl_for_for_stmt {
                     (left, stmt)
                 }
                 ForHead::Pat(pat) => match **pat {
-                    Pat::Ident(..) => {
+                    Pat::Ident(..) | Pat::Expr(..) => {
                         return;
                     }
                     _ => {
                         let left_ident = make_ref_ident_for_for_stmt();
-                        let left = ForHead::Pat(left_ident.clone().into());
+                        let left = VarDecl {
+                            decls: vec![VarDeclarator {
+                                span: DUMMY_SP,
+                                name: left_ident.clone().into(),
+                                init: None,
+                                definite: false,
+                            }],
+                            span: DUMMY_SP,
+                            kind: VarDeclKind::Var,
+                            declare: false,
+                            ..Default::default()
+                        }
+                        .into();
                         // Unpack variables
                         let stmt = AssignExpr {
                             span: DUMMY_SP,
@@ -1389,7 +1401,9 @@ impl Check for DestructuringVisitor {
 
 #[cfg(test)]
 mod tests {
-    use swc_ecma_transforms_testing::test;
+    use swc_common::Mark;
+    use swc_ecma_transforms_base::resolver;
+    use swc_ecma_transforms_testing::{test, test_exec};
 
     use super::*;
 
@@ -1403,6 +1417,180 @@ mod tests {
                     console.log(k1, v1, k2, v2);
                 }
             }        
+        "#
+    );
+
+    test!(
+        ::swc_ecma_parser::Syntax::default(),
+        |_| {
+            let unresolved_mark = Mark::new();
+            let top_level_mark = Mark::new();
+            (
+                resolver(unresolved_mark, top_level_mark, false),
+                destructuring(Default::default()),
+            )
+        },
+        issue_12914,
+        r#"
+            let a, b;
+            function f(d) {
+                for ([a, b] of d) {
+                    g(a);
+                }
+            }
+            for ([a, b] in obj) {
+                g(a, b);
+            }
+            for ({ a, b } of d) {
+                g(a, b);
+            }
+            for ({ a, b } in obj) {
+                g(a, b);
+            }
+            async function fa(d) {
+                for await ([a, b] of d) {
+                    g(a, b);
+                }
+            }
+            if (cond) for ([a, b] of d) g(a);
+            label: for ([a, b] of d) g(a);
+            for ([a, b] of x) {
+                for ([c, d] of b) {
+                    g(a, c, d);
+                }
+            }
+            let ref = 42;
+            for ([a, b] of d) {
+                g(ref, a, b);
+            }
+            for (x of d) {
+                g(x);
+            }
+            for (obj.prop of d) {
+                g(obj.prop);
+            }
+            for (obj.prop in d) {
+                g(obj.prop);
+            }
+        "#
+    );
+
+    test_exec!(
+        ::swc_ecma_parser::Syntax::default(),
+        |_| {
+            let unresolved_mark = Mark::new();
+            let top_level_mark = Mark::new();
+            (
+                resolver(unresolved_mark, top_level_mark, false),
+                destructuring(Default::default()),
+            )
+        },
+        issue_12914_exec,
+        r#"
+            "use strict";
+
+            // for-of array destructuring
+            let a, b;
+            const out1 = [];
+            function f(d) {
+                for ([a, b] of d) {
+                    out1.push([a, b]);
+                }
+            }
+            f([[1, 2], [3, 4]]);
+            expect(out1).toEqual([[1, 2], [3, 4]]);
+
+            // for-in array destructuring
+            let k0, k1;
+            const out2 = [];
+            for ([k0, k1] in { ab: 1, cd: 2 }) {
+                out2.push(k0 + k1);
+            }
+            expect(out2).toEqual(["ab", "cd"]);
+
+            // for-of object destructuring (multi-prop & single-prop)
+            let x, y;
+            const out3 = [];
+            for ({ x, y } of [{ x: 10, y: 20 }, { x: 30, y: 40 }]) {
+                out3.push(x + y);
+            }
+            expect(out3).toEqual([30, 70]);
+
+            let single;
+            const out3b = [];
+            for ({ single } of [{ single: 5 }, { single: 6 }]) {
+                out3b.push(single);
+            }
+            expect(out3b).toEqual([5, 6]);
+
+            // for-in object destructuring
+            let c0, c1;
+            const out4 = [];
+            for ({ 0: c0, 1: c1 } in { xy: 1 }) {
+                out4.push(c0 + c1);
+            }
+            expect(out4).toEqual(["xy"]);
+
+            // single-statement control flow without braces & labeled loop
+            let p, q;
+            const out5 = [];
+            if (true) for ([p, q] of [[7, 8]]) out5.push(p * q);
+            outer: for ([p, q] of [[2, 3], [4, 5]]) {
+                out5.push(p + q);
+                break outer;
+            }
+            expect(out5).toEqual([56, 5]);
+
+            // nested loops
+            let n1, n2, n3, n4;
+            const out6 = [];
+            for ([n1, n2] of [[1, [[2, 3]]]]) {
+                for ([n3, n4] of n2) {
+                    out6.push([n1, n3, n4]);
+                }
+            }
+            expect(out6).toEqual([[1, 2, 3]]);
+
+            // user variable named `ref` in scope
+            let ref = 42;
+            let r1, r2;
+            const out7 = [];
+            for ([r1, r2] of [[10, 20]]) {
+                out7.push(ref + r1 + r2);
+            }
+            expect(ref).toBe(42);
+            expect(out7).toEqual([72]);
+
+            // non-destructuring member expression Pat::Expr
+            const holder = { prop: null };
+            const out8 = [];
+            for (holder.prop of [100, 200]) {
+                out8.push(holder.prop);
+            }
+            expect(out8).toEqual([100, 200]);
+
+            const out9 = [];
+            for (holder.prop in { m: 1, n: 2 }) {
+                out9.push(holder.prop);
+            }
+            expect(out9).toEqual(["m", "n"]);
+
+            // for-await-of destructuring
+            async function runAsync() {
+                let u, v;
+                const res = [];
+                async function* gen() {
+                    yield [11, 22];
+                    yield [33, 44];
+                }
+                for await ([u, v] of gen()) {
+                    res.push(u + v);
+                }
+                return res;
+            }
+            return runAsync().then((res) => {
+                expect(res).toEqual([33, 77]);
+            });
         "#
     );
 }
