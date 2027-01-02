@@ -14,6 +14,26 @@ use crate::util::ModuleItemExt;
 #[cfg(test)]
 mod tests;
 
+/// Recognize boolean literals and the `!0` and `!1` forms emitted by
+/// `make_bool` even when folding other expressions (such as `!"abc"`) is off.
+pub(super) fn pure_bool_value(e: &Expr, ctx: ExprCtx, evaluate: bool) -> Value<bool> {
+    if evaluate {
+        return e.as_pure_bool(ctx);
+    }
+
+    match e {
+        Expr::Lit(Lit::Bool(b)) => Value::Known(b.value),
+        Expr::Unary(UnaryExpr {
+            op: op!("!"), arg, ..
+        }) => match &**arg {
+            Expr::Lit(Lit::Num(n)) if n.value == 0.0 => Value::Known(true),
+            Expr::Lit(Lit::Num(n)) if n.value == 1.0 => Value::Known(false),
+            _ => Value::Unknown,
+        },
+        _ => Value::Unknown,
+    }
+}
+
 /// Creates `!e` where e is the expression passed as an argument.
 ///
 /// Returns true if this modified ast.

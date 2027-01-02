@@ -526,7 +526,7 @@ impl Pure<'_> {
     where
         T: StmtLike,
     {
-        if !self.options.unused && !self.options.dead_code {
+        if !self.options.evaluate || (!self.options.unused && !self.options.dead_code) {
             return;
         }
 

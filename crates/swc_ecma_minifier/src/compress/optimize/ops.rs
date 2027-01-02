@@ -4,7 +4,10 @@ use swc_ecma_utils::{ExprExt, Type, Value};
 use Value::Known;
 
 use super::Optimizer;
-use crate::{compress::util::negate, util::make_bool};
+use crate::{
+    compress::util::{negate, pure_bool_value},
+    util::make_bool,
+};
 
 impl Optimizer<'_> {
     ///
@@ -211,7 +214,7 @@ impl Optimizer<'_> {
 
         match bin.op {
             op!("&&") => {
-                let rb = bin.right.as_pure_bool(self.ctx.expr_ctx);
+                let rb = pure_bool_value(&bin.right, self.ctx.expr_ctx, self.options.evaluate);
                 let rb = match rb {
                     Value::Known(v) => v,
                     _ => return,
@@ -226,7 +229,7 @@ impl Optimizer<'_> {
                 }
             }
             op!("||") => {
-                let rb = bin.right.as_pure_bool(self.ctx.expr_ctx);
+                let rb = pure_bool_value(&bin.right, self.ctx.expr_ctx, self.options.evaluate);
                 let rb = match rb {
                     Value::Known(v) => v,
                     _ => return,

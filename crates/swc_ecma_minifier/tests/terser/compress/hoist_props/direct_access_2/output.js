@@ -1,3 +1,3 @@
 console.log(function() {
-    return "PASS";
+    if (1) return "PASS";
 }());

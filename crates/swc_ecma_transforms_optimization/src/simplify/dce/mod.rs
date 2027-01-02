@@ -26,7 +26,18 @@ pub fn dce(
     config: Config,
     unresolved_mark: Mark,
 ) -> impl Pass + VisitMut + Repeated + CompilerPass {
+    dce_with_evaluation(config, unresolved_mark, true)
+}
+
+/// Runs dead code elimination with optional constant evaluation. When
+/// `evaluate` is false, keep both operands of short-circuit expressions.
+pub fn dce_with_evaluation(
+    config: Config,
+    unresolved_mark: Mark,
+    evaluate: bool,
+) -> impl Pass + VisitMut + Repeated + CompilerPass {
     visit_mut_pass(TreeShaker {
+        evaluate,
         expr_ctx: ExprCtx {
             unresolved_ctxt: SyntaxContext::empty().apply_mark(unresolved_mark),
             is_unresolved_ref_safe: false,
@@ -78,6 +89,7 @@ impl Default for Config {
 }
 
 struct TreeShaker {
+    evaluate: bool,
     expr_ctx: ExprCtx,
 
     config: Config,
@@ -1202,7 +1214,9 @@ impl VisitMut for TreeShaker {
     fn visit_mut_expr(&mut self, n: &mut Expr) {
         n.visit_mut_children_with(self);
 
-        self.optimize_bin_expr(n);
+        if self.evaluate {
+            self.optimize_bin_expr(n);
+        }
 
         if let Expr::Call(CallExpr {
             callee: Callee::Expr(callee),

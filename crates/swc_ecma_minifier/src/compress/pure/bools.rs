@@ -6,7 +6,9 @@ use swc_ecma_utils::{ExprCtx, ExprExt, Type, Value};
 
 use super::Pure;
 use crate::{
-    compress::util::{can_absorb_negate, is_eq, is_pure_undefined, negate, negate_cost},
+    compress::util::{
+        can_absorb_negate, is_eq, is_pure_undefined, negate, negate_cost, pure_bool_value,
+    },
     util::{is_falsy_number, make_bool},
 };
 
@@ -93,7 +95,7 @@ impl Pure<'_> {
                     self.make_bool_short(right, in_bool_ctx, ignore_return_value);
                 }
 
-                if in_bool_ctx {
+                if in_bool_ctx && self.options.evaluate {
                     match *op {
                         op!("||") => {
                             // `a || false` => `a` (as it will be casted to
@@ -358,7 +360,7 @@ impl Pure<'_> {
                 let rt = right.get_type(self.expr_ctx);
 
                 if let (Value::Known(Type::Bool), Value::Known(Type::Bool)) = (lt, rt) {
-                    let rb = right.as_pure_bool(self.expr_ctx);
+                    let rb = pure_bool_value(right, self.expr_ctx, self.options.evaluate);
                     let rb = match rb {
                         Value::Known(v) => v,
                         Value::Unknown => return,
@@ -534,7 +536,10 @@ impl Pure<'_> {
                 op: op!("!"),
                 arg,
             }) => match &mut **arg {
-                Expr::Lit(Lit::Num(Number { value, .. })) => {
+                // The boolean compressor also emits `!0` and `!1` for true and false.
+                Expr::Lit(Lit::Num(Number { value, .. }))
+                    if self.options.evaluate || *value == 0.0 || *value == 1.0 =>
+                {
                     report_change!("Optimizing: number => number (in bool context)");
 
                     self.changed = true;
@@ -589,6 +594,10 @@ impl Pure<'_> {
                     }
                 }
             }
+
+            // Keep literals intact in boolean contexts, including the operands
+            // of `!`, `&&`, and `||`. Replacing a string with 0 or 1 evaluates it.
+            _ if !self.options.evaluate => {}
 
             Expr::Lit(Lit::Str(s)) => {
                 if !is_return_value_ignored {
@@ -649,10 +658,6 @@ impl Pure<'_> {
                     *n = *left.take();
                 }
             }
-
-            // Evaluating an arbitrary expression as a boolean is constant
-            // evaluation, so `evaluate: false` disables it.
-            _ if !self.options.evaluate => {}
 
             _ => {
                 let v = n.as_pure_bool(self.expr_ctx);

@@ -1,6 +1,6 @@
 (function() {
     (function() {
-        console.log(function(data) {
+        if (true) console.log(function(data) {
             return data[data[0]];
         }([
             1,
