@@ -5,7 +5,10 @@ use swc_ecma_ast::*;
 use swc_ecma_utils::{ExprExt, IsEmpty, StmtExt, Type, Value};
 
 use super::{DropOpts, Pure};
-use crate::{compress::util::can_absorb_negate, util::make_bool};
+use crate::{
+    compress::util::{can_absorb_negate, pure_bool_value},
+    util::make_bool,
+};
 
 impl Pure<'_> {
     pub(super) fn merge_nested_if(&mut self, s: &mut IfStmt) {
@@ -39,6 +42,10 @@ impl Pure<'_> {
     }
 
     pub(super) fn optimize_const_cond(&mut self, e: &mut Expr) {
+        if !self.options.evaluate {
+            return;
+        }
+
         let Expr::Cond(cond) = e else {
             return;
         };
@@ -108,7 +115,7 @@ impl Pure<'_> {
         let Expr::Cond(cond) = e else { return };
 
         if let Value::Known(Type::Bool) = cond.cons.get_type(self.expr_ctx) {
-            let lb = cond.cons.as_pure_bool(self.expr_ctx);
+            let lb = pure_bool_value(&cond.cons, self.expr_ctx, self.options.evaluate);
             if let Value::Known(true) = lb {
                 report_change!("conditionals: `foo ? true : bar` => `!!foo || bar`");
 
@@ -146,7 +153,7 @@ impl Pure<'_> {
 
         let rt = cond.alt.get_type(self.expr_ctx);
         if let Value::Known(Type::Bool) = rt {
-            let rb = cond.alt.as_pure_bool(self.expr_ctx);
+            let rb = pure_bool_value(&cond.alt, self.expr_ctx, self.options.evaluate);
             if let Value::Known(false) = rb {
                 report_change!("conditionals: `foo ? bar : false` => `!!foo && bar`");
                 self.changed = true;
@@ -297,7 +304,7 @@ impl Pure<'_> {
         let lt = bin.left.get_type(self.expr_ctx);
         let rt = bin.right.get_type(self.expr_ctx);
 
-        let rb = bin.right.as_pure_bool(self.expr_ctx);
+        let rb = pure_bool_value(&bin.right, self.expr_ctx, self.options.evaluate);
 
         if bin.op == op!("||") {
             if let (Value::Known(Type::Bool), Value::Known(Type::Bool)) = (lt, rt) {

@@ -232,7 +232,7 @@ fn perform_dce(m: &mut Program, options: &CompressOptions, extra: Marks) {
         return;
     }
 
-    let mut visitor = swc_ecma_transforms_optimization::simplify::dce::dce(
+    let mut visitor = swc_ecma_transforms_optimization::simplify::dce::dce_with_evaluation(
         swc_ecma_transforms_optimization::simplify::dce::Config {
             module_mark: None,
             top_level: options.top_level(),
@@ -240,6 +240,7 @@ fn perform_dce(m: &mut Program, options: &CompressOptions, extra: Marks) {
             preserve_imports_with_side_effects: true,
         },
         extra.unresolved_mark,
+        options.evaluate,
     );
 
     loop {

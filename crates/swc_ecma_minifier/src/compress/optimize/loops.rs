@@ -52,7 +52,7 @@ impl Optimizer<'_> {
     ///
     /// - `while(false) { var a; foo() }` => `var a;`
     pub(super) fn optimize_loops_if_cond_is_false(&mut self, stmt: &mut Stmt) {
-        if !self.options.loops {
+        if !self.options.evaluate || !self.options.loops {
             return;
         }
 

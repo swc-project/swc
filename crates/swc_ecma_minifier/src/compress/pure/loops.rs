@@ -83,7 +83,7 @@ impl Pure<'_> {
                 }
                 .into();
             }
-            Stmt::DoWhile(stmt) => {
+            Stmt::DoWhile(stmt) if self.options.evaluate => {
                 let val = stmt.test.as_pure_bool(self.expr_ctx);
                 if let Value::Known(true) = val {
                     self.changed = true;
@@ -256,7 +256,7 @@ impl Pure<'_> {
     }
 
     pub(super) fn optimize_loops_with_constant_condition(&mut self, s: &mut Stmt) {
-        if !self.options.loops {
+        if !self.options.evaluate || !self.options.loops {
             return;
         }
 

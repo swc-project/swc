@@ -92,7 +92,7 @@
                 convertOffsetParentRelativeRectToViewportRelativeRect: function() {},
                 isElement: G,
                 getDimensions: function(m) {
-                    return m.getBoundingClientRect();
+                    return void 0 ? void 0 : m.getBoundingClientRect();
                 },
                 getOffsetParent: Q,
                 getDocumentElement: function(m) {},

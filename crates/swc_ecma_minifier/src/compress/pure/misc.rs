@@ -17,7 +17,7 @@ use super::Pure;
 use crate::{
     compress::{
         pure::{strings::convert_str_value_to_tpl_raw, Ctx},
-        util::is_pure_undefined,
+        util::{is_pure_undefined, pure_bool_value},
     },
     usage_analyzer::util::is_global_var_with_pure_property_access,
 };
@@ -2617,8 +2617,8 @@ impl Pure<'_> {
             return;
         }
 
-        let lb = cond.cons.as_pure_bool(self.expr_ctx);
-        let rb = cond.alt.as_pure_bool(self.expr_ctx);
+        let lb = pure_bool_value(&cond.cons, self.expr_ctx, self.options.evaluate);
+        let rb = pure_bool_value(&cond.alt, self.expr_ctx, self.options.evaluate);
 
         let lb = match lb {
             Value::Known(v) => v,
