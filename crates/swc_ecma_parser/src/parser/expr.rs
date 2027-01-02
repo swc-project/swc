@@ -67,6 +67,8 @@ fn cover_initialized_name(expr: &Expr) -> Option<Span> {
                 Prop::KeyValue(kv) => cover_initialized_name(&kv.value),
                 _ => None,
             },
+            #[cfg(swc_ast_unknown)]
+            _ => unreachable!("parser constructs only known property variants"),
         }),
         _ => None,
     }
