@@ -1,0 +1,105 @@
+{
+  "type": "Script",
+  "span": {
+    "start": 1,
+    "end": 50
+  },
+  "body": [
+    {
+      "type": "ForStatement",
+      "span": {
+        "start": 1,
+        "end": 32
+      },
+      "init": {
+        "type": "UsingDeclaration",
+        "span": {
+          "start": 6,
+          "end": 21
+        },
+        "isAwait": false,
+        "decls": [
+          {
+            "type": "VariableDeclarator",
+            "span": {
+              "start": 12,
+              "end": 21
+            },
+            "id": {
+              "type": "Identifier",
+              "span": {
+                "start": 12,
+                "end": 14
+              },
+              "ctxt": 0,
+              "value": "of",
+              "optional": false,
+              "typeAnnotation": null
+            },
+            "init": {
+              "type": "NullLiteral",
+              "span": {
+                "start": 17,
+                "end": 21
+              }
+            },
+            "definite": false
+          }
+        ]
+      },
+      "test": {
+        "type": "BooleanLiteral",
+        "span": {
+          "start": 23,
+          "end": 28
+        },
+        "value": false
+      },
+      "update": null,
+      "body": {
+        "type": "EmptyStatement",
+        "span": {
+          "start": 31,
+          "end": 32
+        }
+      }
+    },
+    {
+      "type": "ForOfStatement",
+      "span": {
+        "start": 33,
+        "end": 50
+      },
+      "await": false,
+      "left": {
+        "type": "Identifier",
+        "span": {
+          "start": 38,
+          "end": 43
+        },
+        "ctxt": 0,
+        "value": "using",
+        "optional": false,
+        "typeAnnotation": null
+      },
+      "right": {
+        "type": "Identifier",
+        "span": {
+          "start": 47,
+          "end": 48
+        },
+        "ctxt": 0,
+        "value": "x",
+        "optional": false
+      },
+      "body": {
+        "type": "EmptyStatement",
+        "span": {
+          "start": 49,
+          "end": 50
+        }
+      }
+    }
+  ],
+  "interpreter": null
+}

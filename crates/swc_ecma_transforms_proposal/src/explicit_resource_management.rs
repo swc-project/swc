@@ -560,6 +560,69 @@ impl ExplicitResourceManagement {
     }
 }
 
+impl ExplicitResourceManagement {
+    /// Lowers a `for` statement that declares resources in its head, together
+    /// with the labels around it.
+    ///
+    /// ```js
+    /// label: for (using x = a; test; update) body
+    /// ```
+    ///
+    /// becomes
+    ///
+    /// ```js
+    /// {
+    ///     const env = { stack: [], error: void 0, hasError: false };
+    ///     try {
+    ///         const x = _ts_add_disposable_resource(env, a, false);
+    ///         label: for (; test; update) body
+    ///     } catch (e) { ... } finally { ... }
+    /// }
+    /// ```
+    ///
+    /// A `using` declaration in a `for` statement does not get a new binding
+    /// for each iteration, like `const`. The resources are disposed once,
+    /// after the loop completes. Thus declaring them once before the loop
+    /// keeps the semantics. The labels stay on the `for` statement, so
+    /// `continue label` stays valid.
+    fn lower_for_stmt_with_using_init(&mut self, s: &mut Stmt) {
+        let Some(for_stmt) = for_stmt_with_using_init_mut(s) else {
+            return;
+        };
+        let Some(VarDeclOrExpr::UsingDecl(mut using)) = for_stmt.init.take() else {
+            unreachable!("for_stmt_with_using_init_mut returned a for statement without `using`")
+        };
+
+        let mut state = State::default();
+        let var_decl = handle_using_decl(&mut using, &mut state);
+
+        let mut stmts = vec![Stmt::Decl(Decl::Var(var_decl)), s.take()];
+        self.wrap_with_try(state, &mut stmts, 0);
+
+        *s = BlockStmt {
+            span: DUMMY_SP,
+            stmts,
+            ..Default::default()
+        }
+        .into();
+    }
+}
+
+/// Returns the `for` statement in `s`, possibly inside labels, if its head
+/// has a `using` declaration.
+fn for_stmt_with_using_init_mut(s: &mut Stmt) -> Option<&mut ForStmt> {
+    match s {
+        Stmt::For(
+            for_stmt @ ForStmt {
+                init: Some(VarDeclOrExpr::UsingDecl(..)),
+                ..
+            },
+        ) => Some(for_stmt),
+        Stmt::Labeled(LabeledStmt { body, .. }) => for_stmt_with_using_init_mut(body),
+        _ => None,
+    }
+}
+
 impl VisitMut for ExplicitResourceManagement {
     noop_visit_mut_type!();
 
@@ -639,6 +702,15 @@ impl VisitMut for ExplicitResourceManagement {
     }
 
     fn visit_mut_stmt(&mut self, s: &mut Stmt) {
+        if let Some(for_stmt) = for_stmt_with_using_init_mut(s) {
+            // Visit the children of the innermost `for` statement directly.
+            // `visit_mut_stmt` on that statement would lower it without the
+            // labels around it.
+            maybe_grow_default(|| for_stmt.visit_mut_children_with(self));
+            self.lower_for_stmt_with_using_init(s);
+            return;
+        }
+
         maybe_grow_default(|| s.visit_mut_children_with(self));
 
         if let Stmt::Decl(Decl::Using(using)) = s {

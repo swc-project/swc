@@ -420,6 +420,9 @@ impl<'a> ConvertCtx<'a> {
                     swc::VarDeclOrExpr::VarDecl(v) => {
                         ForInit::VariableDeclaration(self.convert_var_decl(v))
                     }
+                    swc::VarDeclOrExpr::UsingDecl(u) => {
+                        ForInit::VariableDeclaration(self.convert_using_decl(u))
+                    }
                     swc::VarDeclOrExpr::Expr(e) => {
                         ForInit::Expression(Box::new(self.convert_expr(e)))
                     }

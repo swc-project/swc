@@ -197,6 +197,9 @@ fn run_with_source(
                 // Auto-accessors reach the minifier when the input targets a
                 // runtime that supports them, so fixtures can use them.
                 auto_accessors: true,
+                // `using` declarations reach the minifier when the input
+                // targets a runtime that supports them.
+                explicit_resource_management: true,
                 ..Default::default()
             }),
             Default::default(),

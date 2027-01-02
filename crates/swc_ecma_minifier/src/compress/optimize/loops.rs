@@ -24,11 +24,18 @@ impl Optimizer<'_> {
             _ => return,
         }
 
+        // Hoisting a `using` declaration out of the loop changes when its
+        // resource is disposed.
+        if matches!(f.init, Some(VarDeclOrExpr::UsingDecl(..))) {
+            return;
+        }
+
         self.changed = true;
         report_change!("loops: Removing a for loop with instant break");
         self.prepend_stmts.extend(f.init.take().map(|init| {
             match init {
                 VarDeclOrExpr::VarDecl(var) => var.into(),
+                VarDeclOrExpr::UsingDecl(..) => unreachable!("checked above"),
                 VarDeclOrExpr::Expr(expr) => ExprStmt {
                     span: DUMMY_SP,
                     expr,
@@ -78,6 +85,12 @@ impl Optimizer<'_> {
                 }
             }
             Stmt::For(f) => {
+                // Hoisting a `using` declaration out of the loop changes when
+                // its resource is disposed.
+                if matches!(f.init, Some(VarDeclOrExpr::UsingDecl(..))) {
+                    return;
+                }
+
                 if let Some(test) = &mut f.test {
                     let (purity, val) = test.cast_to_bool(self.ctx.expr_ctx);
                     if let Known(false) = val {
@@ -91,6 +104,7 @@ impl Optimizer<'_> {
                         self.prepend_stmts.extend(f.init.take().map(|init| {
                             match init {
                                 VarDeclOrExpr::VarDecl(var) => var.into(),
+                                VarDeclOrExpr::UsingDecl(..) => unreachable!("checked above"),
                                 VarDeclOrExpr::Expr(expr) => ExprStmt {
                                     span: DUMMY_SP,
                                     expr,
