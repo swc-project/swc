@@ -1,0 +1,11 @@
+{
+  "env": {
+    "targets": "safari 12"
+  },
+  "jsc": {
+    "externalHelpers": true
+  },
+  "module": {
+    "type": "es6"
+  }
+}
