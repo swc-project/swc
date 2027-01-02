@@ -64,20 +64,8 @@ macro_rules! impl_for_for_stmt {
                     if !has_complex {
                         return;
                     }
-                    let ref_ident = make_ref_ident_for_for_stmt();
-                    let left = VarDecl {
-                        decls: vec![VarDeclarator {
-                            span: DUMMY_SP,
-                            name: ref_ident.clone().into(),
-                            init: None,
-                            definite: false,
-                        }],
-                        span: var_decl.span,
-                        kind: var_decl.kind,
-                        declare: var_decl.declare,
-                        ..Default::default()
-                    }
-                    .into();
+                    let (left, ref_ident) =
+                        make_for_head(var_decl.span, var_decl.kind, var_decl.declare);
 
                     // I(kdy1) guess var_decl.len() == 1
                     let mut decls = var_decl
@@ -106,14 +94,14 @@ macro_rules! impl_for_for_stmt {
                         return;
                     }
                     _ => {
-                        let left_ident = make_ref_ident_for_for_stmt();
-                        let left = ForHead::Pat(left_ident.clone().into());
-                        // Unpack variables
+                        // Declare only the temporary. The pattern assigns to existing
+                        // bindings.
+                        let (left, ref_ident) = make_for_head(DUMMY_SP, VarDeclKind::Var, false);
                         let stmt = AssignExpr {
                             span: DUMMY_SP,
                             left: pat.take().try_into().unwrap(),
                             op: op!("="),
-                            right: Box::new(left_ident.into()),
+                            right: Box::new(ref_ident.into()),
                         }
                         .into_stmt();
                         (left, stmt)
@@ -145,8 +133,22 @@ macro_rules! impl_for_for_stmt {
     };
 }
 
-fn make_ref_ident_for_for_stmt() -> Ident {
-    private_ident!("ref")
+/// Bind the iteration value in the loop head for destructuring in the body.
+fn make_for_head(span: Span, kind: VarDeclKind, declare: bool) -> (ForHead, Ident) {
+    let ident = private_ident!("ref");
+    let decl = VarDecl {
+        span,
+        kind,
+        declare,
+        decls: vec![VarDeclarator {
+            span: DUMMY_SP,
+            name: ident.clone().into(),
+            init: None,
+            definite: false,
+        }],
+        ..Default::default()
+    };
+    (decl.into(), ident)
 }
 
 impl AssignFolder {
