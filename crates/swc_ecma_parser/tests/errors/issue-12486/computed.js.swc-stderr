@@ -1,0 +1,5 @@
+  x assignment property is invalid syntax
+   ,-[$DIR/tests/errors/issue-12486/computed.js:1:1]
+ 1 | const get = () => [{ outer: { a = 0 } }][key];
+   :                               ^^^^^
+   `----

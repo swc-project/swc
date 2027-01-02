@@ -49,6 +49,31 @@ enum TsPostfix {
     TypeArguments(Box<TsTypeParamInstantiation>),
 }
 
+/// Find a shorthand initializer in the parts of a literal that could form a
+/// pattern. Nested assignments already have pattern targets.
+fn cover_initialized_name(expr: &Expr) -> Option<Span> {
+    match expr.unwrap_parens() {
+        Expr::Array(array) => array
+            .elems
+            .iter()
+            .flatten()
+            .find_map(|elem| cover_initialized_name(&elem.expr)),
+        Expr::Object(object) => object.props.iter().find_map(|prop| match prop {
+            PropOrSpread::Spread(spread) => cover_initialized_name(&spread.expr),
+            PropOrSpread::Prop(prop) => match &**prop {
+                // parse_paren_expr_or_arrow_fn already reports direct
+                // initializers in a parenthesized object.
+                Prop::Assign(assign) if !expr.is_paren() => Some(assign.span),
+                Prop::KeyValue(kv) => cover_initialized_name(&kv.value),
+                _ => None,
+            },
+            #[cfg(swc_ast_unknown)]
+            _ => unreachable!("parser constructs only known property variants"),
+        }),
+        _ => None,
+    }
+}
+
 fn await_binding_span(pat: &Pat) -> Option<Span> {
     match pat {
         Pat::Ident(BindingIdent { id, .. }) if id.sym == *"await" => Some(id.span),
@@ -1309,6 +1334,16 @@ impl<I: Tokens> Parser<I> {
         }
 
         let syntax = self.input().syntax();
+
+        // A postfix chain makes its base an expression, even if the whole
+        // chain is an assignment target. A lone '?' can mark a TS parameter.
+        if matches!(*expr, Expr::Array(..) | Expr::Object(..) | Expr::Paren(..))
+            && (cur != Token::QuestionMark || peek!(self) == Some(Token::Dot))
+        {
+            if let Some(span) = cover_initialized_name(&expr) {
+                syntax_error!(self, span, SyntaxError::AssignProperty);
+            }
+        }
 
         if !syntax.typescript() {
             loop {
