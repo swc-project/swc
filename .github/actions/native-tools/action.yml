@@ -4,9 +4,9 @@ runs:
   using: composite
   steps:
     # Generated stable branches lose history; pin upstream master and name the toolchain.
-    - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+    - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
       with:
-        toolchain: nightly-2026-10-08
+        toolchain: nightly-2026-12-10
     - name: Build host tools
       shell: bash
       env:
