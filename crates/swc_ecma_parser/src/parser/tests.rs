@@ -1267,6 +1267,45 @@ fn issue_5947() {
 }
 
 #[test]
+fn issue_12486() {
+    // parse_expr does not run the optional statement verifier.
+    for source in [
+        "[{ a = 0 }].a = 1",
+        "([{ a = 0 }]).a = 1",
+        "({ inner: { a = 0 } }).inner",
+        "{ a = 0 }[key] = 1",
+        "[...{ a = 0 }].length",
+        "{ ...{ a = 0 } }?.a",
+        "[{ a = 0 }]().a",
+        "[{ a = 0 }]`text`",
+    ] {
+        test_parser(source, Default::default(), |p| {
+            let err = p.parse_expr().unwrap_err();
+            assert_eq!(err.kind(), &SyntaxError::AssignProperty);
+            Ok(())
+        });
+    }
+
+    test_parser("({ a = 0 }).a", Default::default(), |p| {
+        p.parse_expr()?;
+        let errors = p.take_errors();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].kind(), &SyntaxError::AssignProperty);
+        Ok(())
+    });
+
+    for source in [
+        "[{ a = 0 }] = values;",
+        "([{ a = 0 }]) => a;",
+        "for ([{ a = 0 }] of values) {}",
+        "[{ a: 0 }].a = 1;",
+        "[({ a = 0 } = value)].length;",
+    ] {
+        script(source);
+    }
+}
+
+#[test]
 fn issue_6781() {
     let cm = SourceMap::default();
     let fm = cm.new_source_file(FileName::Anon.into(), "import.meta.env".to_string());
