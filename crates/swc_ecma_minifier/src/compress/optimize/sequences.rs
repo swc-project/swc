@@ -1194,11 +1194,9 @@ impl Optimizer<'_> {
                     && t.tpl.exprs.iter().all(|e| self.is_skippable_for_seq(a, e))
             }
 
-            Expr::Unary(UnaryExpr {
-                op: op!("!") | op!("void") | op!("typeof") | op!(unary, "-") | op!(unary, "+"),
-                arg,
-                ..
-            }) => self.is_skippable_for_seq(a, arg),
+            // Even when reading a property is safe, deleting it can change
+            // what an earlier call observes or throw in strict mode.
+            Expr::Unary(e) => e.op != op!("delete") && self.is_skippable_for_seq(a, &e.arg),
 
             Expr::Bin(BinExpr { left, right, .. }) => {
                 self.is_skippable_for_seq(a, left) && self.is_skippable_for_seq(a, right)
@@ -1393,7 +1391,6 @@ impl Optimizer<'_> {
             Expr::Class(_) => !e.may_have_side_effects(self.ctx.expr_ctx),
 
             Expr::Paren(e) => self.is_skippable_for_seq(a, &e.expr),
-            Expr::Unary(e) => self.is_skippable_for_seq(a, &e.arg),
 
             Expr::OptChain(OptChainExpr { base, .. }) => match &**base {
                 OptChainBase::Member(e) => {
